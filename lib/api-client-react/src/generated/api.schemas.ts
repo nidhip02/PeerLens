@@ -67,6 +67,38 @@ export interface Draft {
   deleteAfter: string;
   /** @nullable */
   errorMessage: string | null;
+  /**
+     * When the uploaded file was deleted. Null while it still exists.
+     * @nullable
+     */
+  fileDeletedAt: string | null;
+}
+
+export interface DraftUploadRequest {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  filename: string;
+  /** @minimum 1 */
+  sizeBytes: number;
+  contentType: string;
+}
+
+export interface DraftUploadTicket {
+  uploadId: string;
+  /** Private, short-lived address. Send the file here with PUT. */
+  uploadUrl: string;
+}
+
+export interface CreateDraftInput {
+  /** @minLength 1 */
+  uploadId: string;
+}
+
+export interface CleanupResult {
+  deletedDraftFiles: number;
+  deletedUnfinishedUploads: number;
 }
 
 export interface ConsentStatus {

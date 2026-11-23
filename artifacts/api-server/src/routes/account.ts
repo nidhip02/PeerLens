@@ -1,9 +1,10 @@
 import { GetConsentResponse, GiveConsentBody, GiveConsentResponse } from "@workspace/api-zod";
-import { db, sessionsTable, usersTable } from "@workspace/db";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, draftsTable, pendingUploadsTable, sessionsTable, usersTable } from "@workspace/db";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { SESSION_COOKIE } from "../lib/auth";
 import { getConsentedAt } from "../lib/consent";
+import { deleteStoredFile } from "../lib/draftFiles";
 
 const router: IRouter = Router();
 
@@ -43,6 +44,22 @@ router.delete("/me", async (req, res) => {
     return;
   }
   const userId = req.user.id;
+
+  // Delete the stored PDFs first. If this fails nothing else is removed, so
+  // the user can try again and no file is left behind without an owner.
+  const files = [
+    ...(await db
+      .select({ storageKey: draftsTable.storageKey })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.userId, userId), isNotNull(draftsTable.storageKey)))),
+    ...(await db
+      .select({ storageKey: pendingUploadsTable.storageKey })
+      .from(pendingUploadsTable)
+      .where(eq(pendingUploadsTable.userId, userId))),
+  ];
+  for (const file of files) {
+    if (file.storageKey) await deleteStoredFile(file.storageKey);
+  }
 
   await db.transaction(async (tx) => {
     // Sign the user out everywhere.

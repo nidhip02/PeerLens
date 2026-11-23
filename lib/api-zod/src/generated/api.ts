@@ -117,9 +117,53 @@ export const ListDraftsResponseItem = zod.object({
   "status": zod.enum(['uploaded', 'checking', 'done', 'failed']),
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
-  "errorMessage": zod.string().nullable()
+  "errorMessage": zod.string().nullable(),
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
 })
 export const ListDraftsResponse = zod.array(ListDraftsResponseItem)
+
+
+/**
+ * Call after the file has been sent to the upload address. The server checks that the stored file is a PDF of at most 20 MB.
+ * @summary Turn a finished file upload into a draft
+ */
+
+
+
+export const CreateDraftBody = zod.object({
+  "uploadId": zod.string().min(1)
+})
+
+export const CreateDraftResponse = zod.object({
+  "id": zod.int(),
+  "filename": zod.string(),
+  "status": zod.enum(['uploaded', 'checking', 'done', 'failed']),
+  "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
+  "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
+  "errorMessage": zod.string().nullable(),
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
+})
+
+
+/**
+ * Send only the file details here. The file itself is then sent straight to the returned address.
+ * @summary Ask for a private address to send a PDF to
+ */
+export const requestDraftUploadBodyFilenameMax = 255;
+
+
+
+
+export const RequestDraftUploadBody = zod.object({
+  "filename": zod.string().min(1).max(requestDraftUploadBodyFilenameMax),
+  "sizeBytes": zod.int().min(1),
+  "contentType": zod.string()
+})
+
+export const RequestDraftUploadResponse = zod.object({
+  "uploadId": zod.string(),
+  "uploadUrl": zod.string().describe('Private, short-lived address. Send the file here with PUT.')
+})
 
 
 /**
@@ -135,7 +179,8 @@ export const GetDraftResponse = zod.object({
   "status": zod.enum(['uploaded', 'checking', 'done', 'failed']),
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
-  "errorMessage": zod.string().nullable()
+  "errorMessage": zod.string().nullable(),
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
 })
 
 
@@ -171,6 +216,15 @@ export const DeleteAccountResponse = zod.void()
  */
 export const GetAdminStatusResponse = zod.object({
   "isAdmin": zod.boolean()
+})
+
+
+/**
+ * @summary Run the hourly cleanup now (admins only)
+ */
+export const RunCleanupResponse = zod.object({
+  "deletedDraftFiles": zod.int(),
+  "deletedUnfinishedUploads": zod.int()
 })
 
 

@@ -28,9 +28,13 @@ import type {
   AdminStatus,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
+  CleanupResult,
   ConsentInput,
   ConsentStatus,
+  CreateDraftInput,
   Draft,
+  DraftUploadRequest,
+  DraftUploadTicket,
   ErrorEnvelope,
   EventInput,
   HandleBrowserLoginCallbackParams,
@@ -858,6 +862,184 @@ export function useListDrafts<TData = Awaited<ReturnType<typeof listDrafts>>, TE
 
 
 
+export const getCreateDraftUrl = () => {
+
+
+
+
+  return `/api/drafts`
+}
+
+/**
+ * Call after the file has been sent to the upload address. The server checks that the stored file is a PDF of at most 20 MB.
+ * @summary Turn a finished file upload into a draft
+ */
+export const createDraft = async (createDraftInput: CreateDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<Draft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Draft>(getCreateDraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createDraftInput)
+  }
+);}
+
+
+
+
+
+export const getCreateDraftMutationKey = () => ['createDraft'] as const;
+
+export const getCreateDraftMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDraft>>, TError,CreateDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDraft>>, TError,CreateDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDraft>>, CreateDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createDraft>>>
+    export type CreateDraftMutationBody = BodyType<CreateDraftInput>
+    export type CreateDraftMutationError = ErrorType<ErrorEnvelope>
+    export type CreateDraftMutationVariables = {data: BodyType<CreateDraftInput>}
+
+    /**
+ * @summary Turn a finished file upload into a draft
+ */
+export const useCreateDraft = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDraft>>, TError,CreateDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDraft>>,
+        TError,
+        CreateDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateDraftMutationOptions(options), queryClient);
+    }
+
+export const getRequestDraftUploadUrl = () => {
+
+
+
+
+  return `/api/drafts/uploads`
+}
+
+/**
+ * Send only the file details here. The file itself is then sent straight to the returned address.
+ * @summary Ask for a private address to send a PDF to
+ */
+export const requestDraftUpload = async (draftUploadRequest: DraftUploadRequest, options?: Parameters<typeof customFetch>[1]): Promise<DraftUploadTicket> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DraftUploadTicket>(getRequestDraftUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(draftUploadRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestDraftUploadMutationKey = () => ['requestDraftUpload'] as const;
+
+export const getRequestDraftUploadMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestDraftUpload>>, TError,RequestDraftUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestDraftUpload>>, TError,RequestDraftUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestDraftUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestDraftUpload>>, RequestDraftUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestDraftUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestDraftUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestDraftUpload>>>
+    export type RequestDraftUploadMutationBody = BodyType<DraftUploadRequest>
+    export type RequestDraftUploadMutationError = ErrorType<ErrorEnvelope>
+    export type RequestDraftUploadMutationVariables = {data: BodyType<DraftUploadRequest>}
+
+    /**
+ * @summary Ask for a private address to send a PDF to
+ */
+export const useRequestDraftUpload = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestDraftUpload>>, TError,RequestDraftUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestDraftUpload>>,
+        TError,
+        RequestDraftUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestDraftUploadMutationOptions(options), queryClient);
+    }
+
 export const getGetDraftUrl = (id: number,) => {
 
 
@@ -1323,6 +1505,80 @@ export function useGetAdminStatus<TData = Awaited<ReturnType<typeof getAdminStat
 
 
 
+
+export const getRunCleanupUrl = () => {
+
+
+
+
+  return `/api/admin/cleanup`
+}
+
+/**
+ * @summary Run the hourly cleanup now (admins only)
+ */
+export const runCleanup = async ( options?: Parameters<typeof customFetch>[1]): Promise<CleanupResult> => {
+
+  return customFetch<CleanupResult>(getRunCleanupUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunCleanupMutationKey = () => ['runCleanup'] as const;
+
+export const getRunCleanupMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runCleanup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runCleanup>>, TError,void, TContext> => {
+
+const mutationKey = getRunCleanupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runCleanup>>, void> = () => {
+
+
+          return  runCleanup(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunCleanupMutationResult = NonNullable<Awaited<ReturnType<typeof runCleanup>>>
+
+    export type RunCleanupMutationError = ErrorType<ErrorEnvelope>
+
+
+    /**
+ * @summary Run the hourly cleanup now (admins only)
+ */
+export const useRunCleanup = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runCleanup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runCleanup>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunCleanupMutationOptions(options), queryClient);
+    }
 
 export const getRecordEventUrl = () => {
 

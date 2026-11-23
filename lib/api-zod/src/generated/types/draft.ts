@@ -17,4 +17,9 @@ export interface Draft {
   deleteAfter: Date;
   /** @nullable */
   errorMessage: string | null;
+  /**
+     * When the uploaded file was deleted. Null while it still exists.
+     * @nullable
+     */
+  fileDeletedAt: Date | null;
 }

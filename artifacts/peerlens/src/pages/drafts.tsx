@@ -6,12 +6,15 @@ import { PageShell } from "@/components/page-shell";
 import { LoginPrompt, AuthSkeleton } from "@/components/login-prompt";
 import { StatusLabel } from "@/components/status-label";
 import { DeleteAccount } from "@/components/delete-account";
+import { UploadPanel } from "@/components/upload-panel";
+import { useConsent } from "@/hooks/use-consent";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { usePageTitle } from "@/hooks/use-page-title";
 
 export default function Drafts() {
   usePageTitle("My drafts");
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { hasConsented, isLoading: consentLoading } = useConsent();
   const q = useListDrafts({ query: { enabled: isAuthenticated, queryKey: getListDraftsQueryKey() } });
 
   let body;
@@ -64,7 +67,7 @@ export default function Drafts() {
                 <span><StatusLabel status={d.status} testId={"status-draft-" + d.id} /></span>
                 <span className="text-sm text-muted-foreground" title={formatDateTime(d.createdAt)}>
                   {formatDateTime(d.createdAt)}
-                  <span className="block text-xs">{formatRelative(d.createdAt)}</span>
+                  <span className="block text-xs">{d.fileDeletedAt ? "File deleted" : formatRelative(d.createdAt)}</span>
                 </span>
               </Link>
             </li>
@@ -76,12 +79,22 @@ export default function Drafts() {
 
   return (
     <PageShell kicker="Dashboard" title="My drafts">
-      {isAuthenticated && (
+      {isAuthenticated && !consentLoading && (
         <div className="mb-8">
-          <Button asChild className="rounded-sm">
-            <Link href="/upload" data-testid="link-upload">Upload a draft</Link>
-          </Button>
+          {hasConsented ? (
+            <UploadPanel />
+          ) : (
+            // Not agreed yet: the consent screen comes first.
+            <Button asChild className="rounded-sm">
+              <Link href="/upload" data-testid="link-upload">Upload a draft</Link>
+            </Button>
+          )}
         </div>
+      )}
+      {isAuthenticated && q.data?.some((d) => d.status === "checking") && (
+        <p className="mb-8 max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed text-foreground" role="status" data-testid="text-checking-message">
+          We're checking your citations. This can take a few minutes. You can leave this page.
+        </p>
       )}
       {body}
       {isAuthenticated && <DeleteAccount />}

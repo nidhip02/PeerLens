@@ -1,7 +1,23 @@
-import { GetDraftParams, GetDraftResponse, ListDraftsResponse } from "@workspace/api-zod";
-import { db, draftsTable } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import {
+  CreateDraftBody,
+  GetDraftParams,
+  GetDraftResponse,
+  ListDraftsResponse,
+  RequestDraftUploadBody,
+  RequestDraftUploadResponse,
+} from "@workspace/api-zod";
+import { db, draftsTable, eventsTable, pendingUploadsTable } from "@workspace/db";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { Router, type IRouter } from "express";
+import { requireConsent } from "../lib/consent";
+import { checkStoredPdf, createPrivateUpload, deleteStoredFile, MAX_PDF_BYTES } from "../lib/draftFiles";
+import { isSimilarDraftName } from "../lib/similarName";
+
+const DAY = 24 * 60 * 60 * 1000;
+const ONLY_PDF = "Only PDF files can be uploaded for now.";
+const TOO_LARGE = "This file is larger than 20 MB.";
+const UPLOAD_NOT_FINISHED = "The upload did not finish. Please try again.";
 
 const router: IRouter = Router();
 
@@ -13,6 +29,7 @@ const draftColumns = {
   createdAt: draftsTable.createdAt,
   deleteAfter: draftsTable.deleteAfter,
   errorMessage: draftsTable.errorMessage,
+  fileDeletedAt: draftsTable.fileDeletedAt,
 };
 
 router.get("/drafts", async (req, res) => {
@@ -54,6 +71,116 @@ router.get("/drafts/:id", async (req, res) => {
   }
 
   res.json(GetDraftResponse.parse(draft));
+});
+
+// Step 1 of an upload: check the file details and hand out a private,
+// short-lived address the browser sends the PDF to.
+router.post("/drafts/uploads", requireConsent, async (req, res) => {
+  if (!req.isAuthenticated()) return;
+  const body = RequestDraftUploadBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "Choose a PDF file to upload." });
+    return;
+  }
+  const { filename, sizeBytes, contentType } = body.data;
+  if (!filename.toLowerCase().endsWith(".pdf") || contentType !== "application/pdf") {
+    res.status(400).json({ error: ONLY_PDF });
+    return;
+  }
+  if (sizeBytes > MAX_PDF_BYTES) {
+    res.status(400).json({ error: TOO_LARGE });
+    return;
+  }
+
+  const { uploadUrl, storageKey } = await createPrivateUpload();
+  const uploadId = randomUUID();
+  await db.insert(pendingUploadsTable).values({ id: uploadId, userId: req.user.id, filename, storageKey });
+
+  res.json(RequestDraftUploadResponse.parse({ uploadId, uploadUrl }));
+});
+
+// Step 2: the file has arrived. Check the real file, then create the draft.
+router.post("/drafts", requireConsent, async (req, res) => {
+  if (!req.isAuthenticated()) return;
+  const body = CreateDraftBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: UPLOAD_NOT_FINISHED });
+    return;
+  }
+
+  // Only the user who asked for this upload can turn it into a draft.
+  const [upload] = await db
+    .select()
+    .from(pendingUploadsTable)
+    .where(and(eq(pendingUploadsTable.id, body.data.uploadId), eq(pendingUploadsTable.userId, req.user.id)));
+  if (!upload) {
+    res.status(400).json({ error: UPLOAD_NOT_FINISHED });
+    return;
+  }
+
+  // If anything below fails unexpectedly, the pending row is still there, so
+  // the hourly cleanup deletes the file. A file is never left without a row.
+  const check = await checkStoredPdf(upload.storageKey);
+  if (!check.ok) {
+    if (check.reason !== "missing") await deleteStoredFile(upload.storageKey);
+    await db.delete(pendingUploadsTable).where(eq(pendingUploadsTable.id, upload.id));
+    const message =
+      check.reason === "too_large" ? TOO_LARGE
+      : check.reason === "not_pdf" ? ONLY_PDF
+      : UPLOAD_NOT_FINISHED;
+    res.status(400).json({ error: message });
+    return;
+  }
+
+  const userId = req.user.id;
+  const draft = await db.transaction(async (tx) => {
+    // Removing the pending row here means one file can only become one draft.
+    const claimed = await tx
+      .delete(pendingUploadsTable)
+      .where(eq(pendingUploadsTable.id, upload.id))
+      .returning({ id: pendingUploadsTable.id });
+    if (claimed.length === 0) return null;
+
+    const [created] = await tx
+      .insert(draftsTable)
+      .values({
+        userId,
+        filename: upload.filename,
+        status: "uploaded",
+        deleteAfter: new Date(Date.now() + DAY),
+        storageKey: upload.storageKey,
+        sizeBytes: check.sizeBytes,
+      })
+      .returning({ id: draftsTable.id });
+
+    await tx.insert(eventsTable).values({ type: "upload", userId, draftId: created.id });
+
+    // Same user, same or similar file name: this is a new version of an
+    // earlier draft. Link the event to the most recent one.
+    const earlier = await tx
+      .select({ id: draftsTable.id, filename: draftsTable.filename })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.userId, userId), ne(draftsTable.id, created.id)))
+      .orderBy(desc(draftsTable.createdAt), desc(draftsTable.id));
+    const match = earlier.find((d) => isSimilarDraftName(d.filename, upload.filename));
+    if (match) {
+      await tx.insert(eventsTable).values({ type: "reupload", userId, draftId: created.id, earlierDraftId: match.id });
+    }
+
+    // Hand the draft to the citation check.
+    // TODO: the citation check itself is not built yet, so drafts stay at "checking".
+    await tx.update(draftsTable).set({ status: "checking" }).where(eq(draftsTable.id, created.id));
+
+    const [row] = await tx.select(draftColumns).from(draftsTable).where(eq(draftsTable.id, created.id));
+    return row;
+  });
+
+  if (!draft) {
+    res.status(400).json({ error: UPLOAD_NOT_FINISHED });
+    return;
+  }
+
+  res.status(201).json(GetDraftResponse.parse(draft));
 });
 
 export default router;

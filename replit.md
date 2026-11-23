@@ -59,5 +59,15 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Consent and account deletion
 - A signed-in user must agree to the consent screen before uploading. The date is saved in `users.consented_at`.
 - Every server route that accepts a draft (upload, re-upload) must use `requireConsent` from `artifacts/api-server/src/lib/consent.ts`. Pages that submit a draft are wrapped in `ConsentGate`.
-- "Delete my account and all my data" removes the user row, drafts, citations, feedback and sessions. Usage events are kept as anonymous counts. When file storage is added, account deletion must also delete the stored files.
+- "Delete my account and all my data" removes the user row, drafts, citations, feedback and sessions. Usage events are kept as anonymous counts. Account deletion deletes the stored files before the rows.
 - The consent screen's contact email is set in `artifacts/peerlens/src/lib/contact.ts`.
+
+## Draft upload and file cleanup
+- PDF only, 20 MB maximum. The browser asks the server for a private upload address, sends the file straight to private object storage, then asks the server to create the draft. The server checks the stored file itself (size and PDF header) before creating the row.
+- Draft files live only under the private object storage directory. There is deliberately no route that serves a draft file back, and the object storage template's public and generic serving routes are not mounted. Do not add them.
+- Every stored file must have a row that points at it (`drafts.storage_key` or `pending_uploads`), otherwise nothing will ever delete it. Delete the file before deleting the row.
+- Events: `upload` for every draft; `reupload` as well when the same user already has a draft with the same or a similar file name (`earlier_draft_id` points at it). "Similar" compares file names only; the paper's title is not read yet.
+- Cleanup (`artifacts/api-server/src/lib/cleanup.ts`) runs when the server starts and every hour after. It deletes files of drafts past `delete_after` and unfinished uploads older than one hour, and keeps draft and citation rows. It logs only "deleted draft id X". When extracted text is stored anywhere, cleanup and account deletion must delete it too.
+- Admins can run cleanup from the /admin page.
+- The citation check is not built yet, so new drafts stay at "Checking".
+- `@google-cloud/storage` must stay on version 7 (see `.agents/memory`).
