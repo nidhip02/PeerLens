@@ -106,6 +106,22 @@ if (args.includes("--exists")) {
     `\n${summary.found} found, ${summary.notFound} not found, ${summary.ambiguous} ambiguous, ${summary.failed} could not be looked up. ` +
       `${summary.fromCache} answered from the saved lookups. Took ${Math.round((Date.now() - started) / 1000)} s.`,
   );
+  // Add --sources to also download the open-access full text of the cited sources.
+  if (args.includes("--sources")) {
+    const { fetchSourceTexts } = await import("../lib/sources/fullText");
+    const { findCitations } = await import("../lib/extract/citations");
+    const cited = new Set(findCitations(text.body, references).pairs.map((p) => p.referenceIndex));
+    const t0 = Date.now();
+    const fullText = await fetchSourceTexts(references, summary.foundKeys, cited);
+    console.log("\n=== FULL TEXT OF THE CITED SOURCES ===");
+    for (const r of references) {
+      if (!cited.has(r.index)) console.log(`${r.index}. not cited in the body`);
+      else if (!r.fullText) console.log(`${r.index}. not tried (reference is ${r.existenceStatus ?? "not looked up"})`);
+      else if (r.fullText.status === "stored") console.log(`${r.index}. STORED ${r.fullText.paragraphCount} paragraphs, ${r.fullText.sentenceCount} sentences, ${r.fullText.pageCount} pages, from ${r.fullText.fetchedFrom}`);
+      else console.log(`${r.index}. ${r.fullText.status === "no_open_version" ? "NO OPEN VERSION" : "FETCH FAILED (" + r.fullText.problem + ")"}  ${short(r.matchedTitle ?? "", 80)}`);
+    }
+    console.log(`\n${fullText.stored} stored, ${fullText.noOpenVersion} not openly available, ${fullText.failed} could not be fetched; ${fullText.fromCache} already saved. Took ${Math.round((Date.now() - t0) / 1000)} s.`);
+  }
   console.log(`Trust signals: ${trustSummary.recorded} sources, ${trustSummary.retracted} retracted, ${trustSummary.hasNotice} with a correction or concern, ${trustSummary.notChecked} not checked.`);
   process.exit(0);
 }

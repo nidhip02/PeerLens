@@ -447,6 +447,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/source-text:
+    get:
+      operationId: getSourceText
+      tags: [admin]
+      summary: The stored, numbered body text of one openly available source (admins only)
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 300
+      responses:
+        "200":
+          description: The stored text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceText"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Admins only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No text is stored for this source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/drafts/{id}/recheck:
     post:
       operationId: recheckDraft
@@ -620,7 +658,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, label]
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation]
       properties:
         id:
           type: integer
@@ -670,6 +708,72 @@ components:
         label:
           type: ["string", "null"]
           enum: [exact_passage, citation_not_supported, couldnt_check, null]
+        explanation:
+          type: ["string", "null"]
+          description: Why the citation has its label. Never quotes the draft.
+        fullTextStatus:
+          $ref: "#/components/schemas/FullTextStatus"
+    FullTextStatus:
+      type: ["string", "null"]
+      enum: [stored, no_open_version, fetch_failed, null]
+      description: stored (the source's open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.
+    FullTextInfo:
+      type: object
+      required: [status, sourceKey, problem, pageCount, paragraphCount, sentenceCount, fetchedFrom]
+      properties:
+        status:
+          type: string
+          enum: [stored, no_open_version, fetch_failed]
+        sourceKey:
+          type: ["string", "null"]
+        problem:
+          type: ["string", "null"]
+          description: For fetch_failed (timeout, refused, not_a_pdf, wrong_document, no_text ...)
+        pageCount:
+          type: ["integer", "null"]
+        paragraphCount:
+          type: ["integer", "null"]
+        sentenceCount:
+          type: ["integer", "null"]
+        fetchedFrom:
+          type: ["string", "null"]
+          description: The open-access link the PDF was downloaded from
+    SourceSentence:
+      type: object
+      required: [n, text]
+      properties:
+        n:
+          type: integer
+        text:
+          type: string
+    SourceParagraph:
+      type: object
+      required: [n, page, section, sentences]
+      properties:
+        n:
+          type: integer
+        page:
+          type: integer
+        section:
+          type: ["string", "null"]
+        sentences:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceSentence"
+    SourceText:
+      type: object
+      required: [sourceKey, pageCount, fetchedFrom, paragraphs]
+      properties:
+        sourceKey:
+          type: string
+        pageCount:
+          type: ["integer", "null"]
+        fetchedFrom:
+          type: ["string", "null"]
+        paragraphs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceParagraph"
     RetractionStatus:
       type: ["string", "null"]
       enum: [retracted, has_notice, none_found, null]
@@ -820,6 +924,10 @@ components:
         trust:
           oneOf:
             - $ref: "#/components/schemas/TrustSignals"
+            - type: "null"
+        fullText:
+          oneOf:
+            - $ref: "#/components/schemas/FullTextInfo"
             - type: "null"
     DraftExtraction:
       type: object

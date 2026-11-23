@@ -227,7 +227,9 @@ export const ListDraftCitationsResponseItem = zod.object({
   "publisher": zod.string().nullable(),
   "sourceVenue": zod.string().nullable(),
   "citedByCount": zod.int().nullable().describe('From OpenAlex'),
-  "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable()
+  "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable(),
+  "explanation": zod.string().nullable().describe('Why the citation has its label. Never quotes the draft.'),
+  "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.')
 })
 export const ListDraftCitationsResponse = zod.array(ListDraftCitationsResponseItem)
 
@@ -334,7 +336,43 @@ export const GetDraftExtractionResponse = zod.object({
   "publisher": zod.string().nullable(),
   "venue": zod.string().nullable(),
   "citedByCount": zod.int().nullable()
-}).describe('What Crossref and OpenAlex report about a found source. Evidence only, never a score.'),zod.null()]).optional()
+}).describe('What Crossref and OpenAlex report about a found source. Evidence only, never a score.'),zod.null()]).optional(),
+  "fullText": zod.union([zod.object({
+  "status": zod.enum(['stored', 'no_open_version', 'fetch_failed']),
+  "sourceKey": zod.string().nullable(),
+  "problem": zod.string().nullable().describe('For fetch_failed (timeout, refused, not_a_pdf, wrong_document, no_text ...)'),
+  "pageCount": zod.int().nullable(),
+  "paragraphCount": zod.int().nullable(),
+  "sentenceCount": zod.int().nullable(),
+  "fetchedFrom": zod.string().nullable().describe('The open-access link the PDF was downloaded from')
+}),zod.null()]).optional()
+}))
+})
+
+
+/**
+ * @summary The stored, numbered body text of one openly available source (admins only)
+ */
+export const getSourceTextQueryKeyMax = 300;
+
+
+
+export const GetSourceTextQueryParams = zod.object({
+  "key": zod.coerce.string().min(1).max(getSourceTextQueryKeyMax)
+})
+
+export const GetSourceTextResponse = zod.object({
+  "sourceKey": zod.string(),
+  "pageCount": zod.int().nullable(),
+  "fetchedFrom": zod.string().nullable(),
+  "paragraphs": zod.array(zod.object({
+  "n": zod.int(),
+  "page": zod.int(),
+  "section": zod.string().nullable(),
+  "sentences": zod.array(zod.object({
+  "n": zod.int(),
+  "text": zod.string()
+}))
 }))
 })
 

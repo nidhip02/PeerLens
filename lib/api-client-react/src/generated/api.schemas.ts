@@ -179,6 +179,19 @@ export const SourceType = {
   other: 'other',
 } as const;
 
+/**
+ * stored (the source's open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.
+ * @nullable
+ */
+export type FullTextStatus = typeof FullTextStatus[keyof typeof FullTextStatus] | null;
+
+
+export const FullTextStatus = {
+  stored: 'stored',
+  no_open_version: 'no_open_version',
+  fetch_failed: 'fetch_failed',
+} as const;
+
 export interface Citation {
   id: number;
   /** @nullable */
@@ -230,6 +243,65 @@ export interface Citation {
   citedByCount: number | null;
   /** @nullable */
   label: CitationLabel;
+  /**
+     * Why the citation has its label. Never quotes the draft.
+     * @nullable
+     */
+  explanation: string | null;
+  fullTextStatus: FullTextStatus | null;
+}
+
+export type FullTextInfoStatus = typeof FullTextInfoStatus[keyof typeof FullTextInfoStatus];
+
+
+export const FullTextInfoStatus = {
+  stored: 'stored',
+  no_open_version: 'no_open_version',
+  fetch_failed: 'fetch_failed',
+} as const;
+
+export interface FullTextInfo {
+  status: FullTextInfoStatus;
+  /** @nullable */
+  sourceKey: string | null;
+  /**
+     * For fetch_failed (timeout, refused, not_a_pdf, wrong_document, no_text ...)
+     * @nullable
+     */
+  problem: string | null;
+  /** @nullable */
+  pageCount: number | null;
+  /** @nullable */
+  paragraphCount: number | null;
+  /** @nullable */
+  sentenceCount: number | null;
+  /**
+     * The open-access link the PDF was downloaded from
+     * @nullable
+     */
+  fetchedFrom: string | null;
+}
+
+export interface SourceSentence {
+  n: number;
+  text: string;
+}
+
+export interface SourceParagraph {
+  n: number;
+  page: number;
+  /** @nullable */
+  section: string | null;
+  sentences: SourceSentence[];
+}
+
+export interface SourceText {
+  sourceKey: string;
+  /** @nullable */
+  pageCount: number | null;
+  /** @nullable */
+  fetchedFrom: string | null;
+  paragraphs: SourceParagraph[];
 }
 
 /**
@@ -348,6 +420,7 @@ export interface ParsedReference {
      */
   foundVia?: string | null;
   trust?: TrustSignals | null;
+  fullText?: FullTextInfo | null;
 }
 
 export interface DraftExtraction {
@@ -413,5 +486,13 @@ iss?: string;
 
 export type LogoutBrowserSessionParams = {
 returnTo?: string;
+};
+
+export type GetSourceTextParams = {
+/**
+ * @minLength 1
+ * @maxLength 300
+ */
+key: string;
 };
 

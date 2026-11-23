@@ -6,6 +6,7 @@ import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
 import { checkReferencesExist } from "./sources/existence";
+import { FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
 import { recordTrustSignals } from "./sources/trust";
 
 // The background check of a draft. It runs inside the server but outside any
@@ -116,6 +117,15 @@ async function checkDraft(draftId: number) {
   // Cost limit: only the first ones, in reading order, become rows.
   const kept = search.pairs.slice(0, MAX_CITATIONS_PER_DRAFT);
 
+  // Step 5: the full text of the cited sources that are legally open access.
+  // Downloading takes a while (a pause between files, up to 30 seconds each).
+  // A source that cannot be fetched never fails the draft.
+  const fullText = await fetchSourceTexts(references, existence.foundKeys, new Set(kept.map((pair) => pair.referenceIndex)));
+  logger.info(
+    `draft id ${draftId}: full text stored for ${fullText.stored} cited sources, ${fullText.noOpenVersion} not openly available, ` +
+      `${fullText.failed} could not be fetched, ${fullText.fromCache} from saved lookups`,
+  );
+
   // Save the text only if the draft still exists and is still inside its
   // 24 hours. The row is locked so the cleanup cannot slip in between.
   const saved = await db.transaction(async (tx) => {
@@ -144,6 +154,8 @@ async function checkDraft(draftId: number) {
       await tx.insert(citationsTable).values(
         kept.map((pair, i) => {
           const reference = references[pair.referenceIndex - 1];
+          // No readable source: the citation can only be "Couldn't check".
+          const unreadable = reference.fullText && reference.fullText.status !== "stored" ? reference.fullText.status : null;
           return {
             draftId,
             position: i + 1,
@@ -163,12 +175,16 @@ async function checkDraft(draftId: number) {
             publisher: reference.trust?.publisher ?? null,
             sourceVenue: reference.trust?.venue ?? null,
             citedByCount: reference.trust?.citedByCount ?? null,
+            fullTextStatus: reference.fullText?.status ?? null,
+            sourceTextKey: reference.fullText?.status === "stored" ? reference.fullText.sourceKey : null,
+            label: unreadable ? ("couldnt_check" as const) : null,
+            explanation: unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION : null,
           };
         }),
       );
     }
 
-    // Later steps (reading each source, comparing it with the citing
+    // Later steps (comparing each source's text with the citing
     // sentence) are not built yet. When they are, they run before "done".
     await tx
       .update(draftsTable)

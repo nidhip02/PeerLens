@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { FullTextInfo } from './fullTextInfo';
 import type { ParsedReferenceExistenceStatus } from './parsedReferenceExistenceStatus';
 import type { ParsedReferenceKind } from './parsedReferenceKind';
 import type { ParsedReferenceParseStatus } from './parsedReferenceParseStatus';
@@ -42,4 +43,5 @@ export interface ParsedReference {
      */
   foundVia?: string | null;
   trust?: TrustSignals | null;
+  fullText?: FullTextInfo | null;
 }

@@ -106,3 +106,14 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Only DOIs and catalogue ids are sent in this step. OpenAlex is asked one work at a time, which does not use the daily search allowance.
 - To look up one source from the Shell: `pnpm --filter @workspace/api-server run lookup -- "10.1016/S0140-6736(20)31180-6" arXiv:1412.6980` (quote DOIs that contain brackets).
 - `test-papers/` holds small made-up PDFs for trying the app (see its README).
+
+## Full text of open-access sources (step 5)
+- Code in `artifacts/api-server/src/lib/sources/fullText.ts`. Runs after the citations are found, only for found references that are cited in the body.
+- Only these links are ever downloaded (user's rule): arXiv's own PDF for a source with an arXiv id, and the open-access PDF links returned by OpenAlex (`open_access`, `best_oa_location`, `locations`) and Semantic Scholar (`openAccessPdf`, or the arXiv id it lists). Publisher pages are never scraped. 30 seconds per file at most; 40 MB at most; the file must be a PDF.
+- A file from a link other than the cited arXiv id's own PDF must show the catalogue's title on its first two pages, otherwise it is rejected as `wrong_document`.
+- The text is read with the step 1 layout rules (`extractSourceText` in `lib/extract/index.ts`): main body plus abstract. Headers, footers, captions, footnotes, acknowledgements and the source's own reference list are left out. Passages must never come from the source's reference list (user's rule).
+- Stored in the `source_texts` table as numbered paragraphs (with page and section), each with numbered sentences. One row per work (`arxiv:<id>`, `doi:<doi>` or `openalex:<id>`), shared by all drafts, never deleted with an account. It holds public papers only, never draft text.
+- Status per source: `stored`, `no_open_version` (asked again after 30 days), `fetch_failed` (tried again after 1 day; the reason is in `problem`).
+- Citations of a source that is not stored get the label `couldnt_check`. For `no_open_version` the explanation is the user's exact sentence: "The source isn't openly available (it may be paywalled). Check it through the Cornell Library." For `fetch_failed` a second sentence is used (`FETCH_FAILED_EXPLANATION`).
+- Admin page: each reference shows what was stored and from which website, with "Show text" for the numbered text.
+- Add `--exists --sources` to the extract command to run this step from the Shell.

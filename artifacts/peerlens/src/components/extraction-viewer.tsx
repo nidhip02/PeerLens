@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ExistenceStatus } from "@/components/existence-status";
+import { SourceTextStatus } from "@/components/source-text";
 import { TrustSignals } from "@/components/trust-signals";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -88,6 +89,16 @@ function Citations({ draft }: { draft: Draft }) {
                     citedByCount={c.citedByCount}
                   />
                 )}
+                {c.label === "couldnt_check" ? (
+                  <p className="mt-3 border-l-2 border-foreground/30 pl-3 text-sm" data-testid={"text-citation-label-" + c.id}>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em]">Couldn't check</span>
+                    {c.explanation ? <span className="block text-muted-foreground">{c.explanation}</span> : null}
+                  </p>
+                ) : c.fullTextStatus === "stored" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    <span className="font-mono uppercase tracking-[0.08em] text-foreground">Full text · </span>Stored. Not compared with this sentence yet.
+                  </p>
+                ) : null}
               </div>
             </li>
           ))}
@@ -134,7 +145,10 @@ function Extraction({ draftId }: { draftId: number }) {
           {count("found")} found, {count("not_found")} not found ({x.references.filter((r) => r.existenceStatus === "not_found" && r.kind === "paper").length} of
           them look like papers), {count("ambiguous")} ambiguous, {x.references.filter((r) => !r.existenceStatus).length} not looked up. Of the found
           sources, {x.references.filter((r) => r.trust?.retractionStatus === "retracted").length} retracted and{" "}
-          {x.references.filter((r) => r.trust?.retractionStatus === "has_notice").length} with a correction or expression of concern.
+          {x.references.filter((r) => r.trust?.retractionStatus === "has_notice").length} with a correction or expression of concern. Full text
+          stored for {x.references.filter((r) => r.fullText?.status === "stored").length} cited sources;{" "}
+          {x.references.filter((r) => r.fullText?.status === "no_open_version").length} have no open version and{" "}
+          {x.references.filter((r) => r.fullText?.status === "fetch_failed").length} could not be downloaded or read.
         </p>
         <ol className="mt-3 divide-y divide-border border-y border-border">
           {x.references.map((r) => (
@@ -172,6 +186,7 @@ function Extraction({ draftId }: { draftId: number }) {
                     checkedIn={r.trust.checkedIn}
                   />
                 )}
+                <SourceTextStatus fullText={r.fullText} />
                 <p className="mt-2 break-words text-xs text-muted-foreground">{r.raw}</p>
               </div>
             </li>

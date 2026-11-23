@@ -63,6 +63,52 @@ export const sourcesTable = pgTable("sources", {
   // Which catalogues answered the trust questions: crossref, openalex.
   trustCheckedIn: jsonb("trust_checked_in").$type<string[]>(),
   trustCheckedAt: timestamp("trust_checked_at", { withTimezone: true }),
+
+  // Links to open-access PDFs of this work, as returned by OpenAlex and
+  // Semantic Scholar. Null: not asked yet. Only these links (and arXiv's own
+  // PDF for an arXiv id) are ever downloaded.
+  oaPdfUrls: jsonb("oa_pdf_urls").$type<string[]>(),
+  // Which catalogues were asked for links: openalex, semanticscholar.
+  oaCheckedIn: jsonb("oa_checked_in").$type<string[]>(),
 });
 
 export type Source = typeof sourcesTable.$inferSelect;
+
+export const FULL_TEXT_STATUSES = ["stored", "no_open_version", "fetch_failed"] as const;
+export type FullTextStatus = (typeof FULL_TEXT_STATUSES)[number];
+
+// One paragraph of a source's body, split into numbered sentences.
+export interface SourceParagraph {
+  // Paragraph number within the source, starting at 1.
+  n: number;
+  page: number;
+  // The section heading the paragraph sits under ("Abstract" for the abstract).
+  section: string | null;
+  // n: sentence number within the paragraph, starting at 1.
+  sentences: { n: number; text: string }[];
+}
+
+// The full text of openly available sources: part of the shared sources
+// cache, kept in its own table because it is large. One row per work,
+// whichever draft cites it. Holds public, open-access papers only, never
+// text from a draft, and is not deleted with an account.
+//  - source_key is "arxiv:<id>", "doi:<doi>" or "openalex:<id>".
+//  - paragraphs holds the main body plus the abstract. Headers, footers,
+//    captions, footnotes and the source's own reference list are left out.
+export const sourceTextsTable = pgTable("source_texts", {
+  id: serial("id").primaryKey(),
+  sourceKey: text("source_key").notNull().unique(),
+  status: text("status", { enum: FULL_TEXT_STATUSES }).notNull(),
+  // For fetch_failed: timeout, refused, too_large, not_a_pdf, unreadable,
+  // too_long, no_text, wrong_document.
+  problem: text("problem"),
+  paragraphs: jsonb("paragraphs").$type<SourceParagraph[]>(),
+  pageCount: integer("page_count"),
+  paragraphCount: integer("paragraph_count"),
+  sentenceCount: integer("sentence_count"),
+  // The link the PDF was downloaded from.
+  fetchedFrom: text("fetched_from"),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SourceText = typeof sourceTextsTable.$inferSelect;

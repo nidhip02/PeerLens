@@ -39,12 +39,14 @@ import type {
   DraftUploadTicket,
   ErrorEnvelope,
   EventInput,
+  GetSourceTextParams,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
   LogoutBrowserSessionParams,
   LogoutSuccess,
   MobileTokenExchangeRequest,
-  MobileTokenExchangeSuccess
+  MobileTokenExchangeSuccess,
+  SourceText
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1774,6 +1776,114 @@ export function useGetDraftExtraction<TData = Awaited<ReturnType<typeof getDraft
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetDraftExtractionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSourceTextUrl = (params: GetSourceTextParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/source-text?${stringifiedParams}` : `/api/admin/source-text`
+}
+
+/**
+ * @summary The stored, numbered body text of one openly available source (admins only)
+ */
+export const getSourceText = async (params: GetSourceTextParams, options?: Parameters<typeof customFetch>[1]): Promise<SourceText> => {
+
+  return customFetch<SourceText>(getGetSourceTextUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSourceTextQueryKey = (params?: GetSourceTextParams,) => {
+    return [
+    `/api/admin/source-text`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSourceTextQueryOptions = <TData = Awaited<ReturnType<typeof getSourceText>>, TError = ErrorType<ErrorEnvelope>>(params: GetSourceTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourceTextQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourceText>>> = ({ signal }) => getSourceText(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSourceTextQueryResult = NonNullable<Awaited<ReturnType<typeof getSourceText>>>
+export type GetSourceTextQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useGetSourceText<TData = Awaited<ReturnType<typeof getSourceText>>, TError = ErrorType<ErrorEnvelope>>(
+ params: GetSourceTextParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourceText>>,
+          TError,
+          Awaited<ReturnType<typeof getSourceText>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourceText<TData = Awaited<ReturnType<typeof getSourceText>>, TError = ErrorType<ErrorEnvelope>>(
+ params: GetSourceTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourceText>>,
+          TError,
+          Awaited<ReturnType<typeof getSourceText>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourceText<TData = Awaited<ReturnType<typeof getSourceText>>, TError = ErrorType<ErrorEnvelope>>(
+ params: GetSourceTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The stored, numbered body text of one openly available source (admins only)
+ */
+
+export function useGetSourceText<TData = Awaited<ReturnType<typeof getSourceText>>, TError = ErrorType<ErrorEnvelope>>(
+ params: GetSourceTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceText>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSourceTextQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

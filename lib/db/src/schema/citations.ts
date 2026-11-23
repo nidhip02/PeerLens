@@ -1,6 +1,6 @@
 import { index, integer, jsonb, pgTable, real, serial, text } from "drizzle-orm/pg-core";
 import { draftsTable } from "./drafts";
-import { EXISTENCE_STATUSES, RETRACTION_STATUSES, SOURCE_TYPES, type RetractionNotice } from "./sources";
+import { EXISTENCE_STATUSES, FULL_TEXT_STATUSES, RETRACTION_STATUSES, SOURCE_TYPES, type RetractionNotice } from "./sources";
 
 // The only labels a citation can ever have. There is deliberately no
 // "supported" label: when unsure, use "couldnt_check".
@@ -49,6 +49,10 @@ export const citationsTable = pgTable(
     publisher: text("publisher"),
     sourceVenue: text("source_venue"),
     citedByCount: integer("cited_by_count"),
+    // Whether the source's full text is stored (source_texts.source_key), and
+    // if not, why. Null: not tried (the source was not found).
+    fullTextStatus: text("full_text_status", { enum: FULL_TEXT_STATUSES }),
+    sourceTextKey: text("source_text_key"),
     passage: text("passage"),
     passageLocation: text("passage_location"),
     label: text("label", { enum: CITATION_LABELS }),

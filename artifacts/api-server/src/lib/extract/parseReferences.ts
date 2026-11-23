@@ -1,8 +1,20 @@
-import type { RetractionNotice, RetractionStatus, SourceType } from "@workspace/db";
+import type { FullTextStatus, RetractionNotice, RetractionStatus, SourceType } from "@workspace/db";
 import { z } from "zod";
 import { askForJson, llmConfigured } from "../llm";
 import { findArxivId, findDoi } from "./identifiers";
 import type { ReferenceEntry } from "./layout";
+
+export interface FullTextInfo {
+  status: FullTextStatus;
+  // Row of the source_texts table, when there is one.
+  sourceKey: string | null;
+  // For fetch_failed: why (timeout, refused, not_a_pdf, wrong_document ...).
+  problem: string | null;
+  pageCount: number | null;
+  paragraphCount: number | null;
+  sentenceCount: number | null;
+  fetchedFrom: string | null;
+}
 
 export interface TrustSignals {
   // Null: no catalogue could be asked about retraction or correction notices.
@@ -46,6 +58,9 @@ export interface ParsedReference {
   // Trust signals of the found source (lib/sources/trust.ts). Missing when
   // the reference was not found.
   trust?: TrustSignals | null;
+  // Whether the source's full text is stored (lib/sources/fullText.ts).
+  // Missing when it was not tried: the reference is not cited or not found.
+  fullText?: FullTextInfo | null;
 }
 
 const BATCH_SIZE = 8;

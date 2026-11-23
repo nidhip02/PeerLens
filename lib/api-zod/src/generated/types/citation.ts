@@ -8,6 +8,7 @@
 import type { CitationExistenceStatus } from './citationExistenceStatus';
 import type { CitationLabel } from './citationLabel';
 import type { CitationReferenceKind } from './citationReferenceKind';
+import type { FullTextStatus } from './fullTextStatus';
 import type { RetractionNotice } from './retractionNotice';
 import type { RetractionStatus } from './retractionStatus';
 import type { SourceType } from './sourceType';
@@ -63,4 +64,10 @@ export interface Citation {
   citedByCount: number | null;
   /** @nullable */
   label: CitationLabel;
+  /**
+     * Why the citation has its label. Never quotes the draft.
+     * @nullable
+     */
+  explanation: string | null;
+  fullTextStatus: FullTextStatus | null;
 }

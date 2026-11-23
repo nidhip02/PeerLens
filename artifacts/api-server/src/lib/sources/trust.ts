@@ -135,7 +135,8 @@ export async function recordTrustSignals(references: ParsedReference[], foundKey
   }
 
   const fresh = Date.now() - RECHECK_AFTER_MS;
-  const toAsk = [...rows.values()].filter((row) => !row.trustCheckedAt || row.trustCheckedAt.getTime() < fresh);
+  // Rows from before open-access links were recorded are asked again too.
+  const toAsk = [...rows.values()].filter((row) => !row.trustCheckedAt || row.trustCheckedAt.getTime() < fresh || row.oaCheckedIn === null);
   const cached = new Set([...rows.keys()].filter((key) => !toAsk.some((row) => row.lookupKey === key)));
 
   // Crossref: all DOIs together, a few requests for the whole draft.
@@ -189,6 +190,10 @@ export async function recordTrustSignals(references: ParsedReference[], foundKey
           citedByCount: trust.citedByCount,
           trustCheckedIn: checkedIn,
           openalexId: row.openalexId ?? openalex?.openalexId ?? null,
+          // Open-access PDF links, used by the full-text step. Left unknown
+          // (null) when OpenAlex could not be reached.
+          oaPdfUrls: fromOpenAlex === "failed" ? null : (openalex?.oaPdfUrls ?? []),
+          oaCheckedIn: fromOpenAlex === "failed" ? null : ["openalex"],
           // If a catalogue could not be reached, ask again next time.
           trustCheckedAt: couldAskAll ? new Date() : null,
         };

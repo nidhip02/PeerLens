@@ -1,5 +1,5 @@
-import { GetAdminStatusResponse, GetDraftExtractionParams, GetDraftExtractionResponse, GetDraftResponse, RecheckDraftParams } from "@workspace/api-zod";
-import { db, draftExtractionsTable, draftsTable } from "@workspace/db";
+import { GetAdminStatusResponse, GetDraftExtractionParams, GetDraftExtractionResponse, GetDraftResponse, GetSourceTextQueryParams, GetSourceTextResponse, RecheckDraftParams } from "@workspace/api-zod";
+import { db, draftExtractionsTable, draftsTable, sourceTextsTable } from "@workspace/db";
 import { and, eq, gt, isNotNull } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { isAdmin } from "../lib/admin";
@@ -79,6 +79,31 @@ router.get("/admin/drafts/:id/extraction", async (req, res) => {
   }
   res.set("Cache-Control", "no-store");
   res.json(GetDraftExtractionResponse.parse({ ...row, llmConfigured: llmConfigured() }));
+});
+
+// The stored text of an openly available source, for checking what step 5
+// kept. These are public papers shared by all drafts, not draft text.
+router.get("/admin/source-text", async (req, res) => {
+  if (!adminUserId(req, res)) return;
+  const query = GetSourceTextQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const [row] = await db
+    .select({
+      sourceKey: sourceTextsTable.sourceKey,
+      pageCount: sourceTextsTable.pageCount,
+      fetchedFrom: sourceTextsTable.fetchedFrom,
+      paragraphs: sourceTextsTable.paragraphs,
+    })
+    .from(sourceTextsTable)
+    .where(and(eq(sourceTextsTable.sourceKey, query.data.key), eq(sourceTextsTable.status, "stored")));
+  if (!row || !row.paragraphs) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  res.json(GetSourceTextResponse.parse(row));
 });
 
 // Runs the background check again, for example after changing the LLM secrets.

@@ -1,5 +1,5 @@
 - [Testing signed-in requests](testing-signed-in-requests.md) — agent can't log in via browser; simulate users with temporary session rows + `sid` cookie, then clean up.
 - [Publish failure history](publish-failures.md) — first publish failed during image push with no message; nothing wrong found locally.
 - [Object storage quirks](object-storage.md) — pin @google-cloud/storage ^7 (v9 fails: no Project Id); delete test files before test rows.
-- [PDF extraction tuning](pdf-extraction-tuning.md) — tuned on public papers only; weak spots; LLM title accuracy still unmeasured.
+- [PDF extraction tuning](pdf-extraction-tuning.md) — tuned on public papers only; weak spots for drafts and for stored source text; LLM title accuracy unmeasured.
 - [Catalogue lookups](catalogue-lookups.md) — Crossref 429s above ~2 req/s; OpenAlex ~100 searches/day keyless but single-work lookups are free; no DOI filter batching.

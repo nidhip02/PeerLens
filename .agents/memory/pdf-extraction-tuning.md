@@ -15,3 +15,5 @@ Inspecting a real user's draft for debugging: print structure only (counts, size
 Some PDFs contain NUL and other control characters in their text; PostgreSQL rejects them in text and jsonb, which failed the whole draft with a generic error. They are stripped where lines are read. If a new text source is added, strip them there too.
 
 Citation finding: superscript-number citations (no brackets) are not detected, because the text layer does not mark superscripts.
+
+Source full text (step 5), observed 2026-11-23 on the 40 references of "Attention Is All You Need": 29 of 33 cited sources stored. Known weak spots seen in stored text: algorithm boxes and stray formula lines are kept as body paragraphs; section labels stay on the previous heading when a paper's headings are not recognised (Adam paper: most paragraphs labelled "1 INTRODUCTION"); very long paragraphs occur in two-column papers (30+ sentences). OpenAlex and Semantic Scholar both list JMLR "Dropout" and "Long Short-Term Memory" as having no open PDF, though free copies exist on the web; by the user's rule those are not fetched.

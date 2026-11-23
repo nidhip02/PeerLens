@@ -1,5 +1,5 @@
 import { CONTACT_EMAIL } from "../contact";
-import { politeGet } from "./http";
+import { LookupFailedError, politeGet } from "./http";
 
 // One paper as a catalogue describes it.
 export interface CatalogueRecord {
@@ -251,6 +251,8 @@ export interface OpenAlexTrust {
   // A journal or conference the work also appears in, when the main place is
   // a repository such as arXiv.
   publishedIn: { name: string | null; type: string; organisation: string | null } | null;
+  // Links to open-access PDFs that OpenAlex lists, best first.
+  oaPdfUrls: string[];
 }
 
 // One work, by OpenAlex id or DOI. Null: OpenAlex does not know it. Looking
@@ -258,7 +260,7 @@ export interface OpenAlexTrust {
 export async function openAlexWork(id: { openalexId?: string | null; doi?: string | null }): Promise<OpenAlexTrust | null> {
   const which = id.openalexId ? encodeURIComponent(id.openalexId) : id.doi ? "https://doi.org/" + encodeURIComponent(id.doi).replace(/%2F/gi, "/") : null;
   if (!which) return null;
-  const params = new URLSearchParams({ select: "id,type,is_retracted,cited_by_count,primary_location,locations", mailto: CONTACT_EMAIL });
+  const params = new URLSearchParams({ select: "id,type,is_retracted,cited_by_count,primary_location,locations,open_access,best_oa_location", mailto: CONTACT_EMAIL });
   const key = process.env.OPENALEX_API_KEY?.trim();
   if (key) params.set("api_key", key);
   const answer = await politeGet("openalex", `https://api.openalex.org/works/${which}?${params}`);
@@ -269,7 +271,15 @@ export async function openAlexWork(id: { openalexId?: string | null; doi?: strin
   const published = (Array.isArray(w.locations) ? w.locations : [])
     .map((l: any) => l?.source)
     .find((s: any) => s && (s.type === "journal" || s.type === "conference"));
+  // Only links OpenAlex marks as open access, and only direct PDF links.
+  const oaPdfUrls: string[] = [];
+  if (w.open_access?.is_oa === true) {
+    for (const location of [w.best_oa_location, ...(Array.isArray(w.locations) ? w.locations : [])]) {
+      if (location?.is_oa === true && typeof location.pdf_url === "string" && !oaPdfUrls.includes(location.pdf_url)) oaPdfUrls.push(location.pdf_url);
+    }
+  }
   return {
+    oaPdfUrls,
     openalexId: w.id.replace(/^https?:\/\/openalex\.org\//i, ""),
     isRetracted: w.is_retracted === true,
     type: typeof w.type === "string" ? w.type : null,
@@ -279,4 +289,30 @@ export async function openAlexWork(id: { openalexId?: string | null; doi?: strin
     sourceOrganisation: main?.host_organization_name ?? null,
     publishedIn: published ? { name: published.display_name ?? null, type: published.type, organisation: published.host_organization_name ?? null } : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Semantic Scholar: open-access PDF links, for works OpenAlex has no link for.
+
+// Asks about many works in one request. ids are "DOI:<doi>" or "ARXIV:<id>".
+// Returns, per id, the PDF links Semantic Scholar lists (possibly none).
+export async function semanticScholarOpenPdfs(ids: string[]): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  for (let start = 0; start < ids.length; start += 100) {
+    const chunk = ids.slice(start, start + 100);
+    const answer = await politeGet("semanticscholar", "https://api.semanticscholar.org/graph/v1/paper/batch?fields=openAccessPdf,externalIds", { ids: chunk });
+    if (answer.status !== 200) throw new LookupFailedError("semanticscholar");
+    const papers = parseJson(answer.body);
+    if (!Array.isArray(papers)) throw new LookupFailedError("semanticscholar");
+    chunk.forEach((id, i) => {
+      const urls: string[] = [];
+      const paper = papers[i];
+      if (typeof paper?.openAccessPdf?.url === "string" && paper.openAccessPdf.url) urls.push(paper.openAccessPdf.url);
+      // Semantic Scholar knows the arXiv version of this work.
+      const arxiv = paper?.externalIds?.ArXiv;
+      if (typeof arxiv === "string" && ARXIV_ID.test(arxiv)) urls.push(`https://arxiv.org/pdf/${arxiv}`);
+      result.set(id, [...new Set(urls)]);
+    });
+  }
+  return result;
 }
