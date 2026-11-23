@@ -4,7 +4,7 @@ import { Router, type IRouter } from "express";
 
 const router: IRouter = Router();
 
-// Browsers may only report page visits. Sign-ups and uploads are recorded by
+// Browsers may only report home page visits. Sign-ups and uploads are recorded by
 // the server itself, so they cannot be faked from the browser.
 router.post("/events", async (req, res) => {
   const body = RecordEventBody.safeParse(req.body);

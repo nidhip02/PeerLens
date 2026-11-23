@@ -9,7 +9,6 @@ import Drafts from '@/pages/drafts';
 import DraftDetail from '@/pages/draft-detail';
 import Admin from '@/pages/admin';
 import { SiteHeader } from '@/components/site-header';
-import { PageVisitTracker } from '@/components/page-visit-tracker';
 import {
   Route,
   Switch,
@@ -43,7 +42,6 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <PageVisitTracker />
           <div className="flex min-h-[100dvh] flex-col bg-background">
             <SiteHeader />
             <Router />

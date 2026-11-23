@@ -31,14 +31,14 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Architecture decisions
 
 - Only three citation labels exist: exact_passage, citation_not_supported, couldnt_check. There is no "supported" label; anything uncertain is couldnt_check.
-- The `events` table has no free-text column on purpose, so draft text cannot end up in it. Browsers may only post `page_visit`; other event types are written by the server.
+- The `events` table has no free-text column on purpose, so draft text cannot end up in it. Browsers may only post `visit` (home page loads); other event types are written by the server.
 - The `users` table has extra sign-in columns (name, picture, updated_at) required by the login system, beyond the requested id/email/created_at/consented_at.
 - LLM provider will be Groq through its OpenAI-compatible API (user's choice).
 
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results and admin pages. No upload or citation checking yet.
+- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). No upload or citation checking yet.
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 

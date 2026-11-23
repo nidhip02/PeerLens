@@ -1,0 +1,2 @@
+- [Testing signed-in requests](testing-signed-in-requests.md) — agent can't log in via browser; simulate users with temporary session rows + `sid` cookie, then clean up.
+- [Publish failure history](publish-failures.md) — first publish failed during image push with no message; nothing wrong found locally.

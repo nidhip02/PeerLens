@@ -69,11 +69,15 @@ export interface Draft {
   errorMessage: string | null;
 }
 
+export interface AdminStatus {
+  isAdmin: boolean;
+}
+
 export type EventInputType = typeof EventInputType[keyof typeof EventInputType];
 
 
 export const EventInputType = {
-  page_visit: 'page_visit',
+  visit: 'visit',
 } as const;
 
 export interface EventInput {

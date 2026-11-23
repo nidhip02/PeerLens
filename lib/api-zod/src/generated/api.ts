@@ -140,10 +140,19 @@ export const GetDraftResponse = zod.object({
 
 
 /**
- * @summary Record a usage event such as a page visit
+ * The server decides this from the ADMIN_EMAILS secret. Signed-out visitors are never admins.
+ * @summary Whether the current visitor is an admin
+ */
+export const GetAdminStatusResponse = zod.object({
+  "isAdmin": zod.boolean()
+})
+
+
+/**
+ * @summary Record a home page visit
  */
 export const RecordEventBody = zod.object({
-  "type": zod.enum(['page_visit'])
+  "type": zod.enum(['visit'])
 })
 
 export const RecordEventResponse = zod.void()

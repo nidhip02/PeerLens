@@ -1,15 +1,17 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { cn } from "@/lib/utils";
+import { useIsAdmin } from "@/hooks/use-is-admin";
 
-const NAV = [
-  { href: "/drafts", label: "My drafts" },
-  { href: "/admin", label: "Admin" },
-];
+const DRAFTS_LINK = { href: "/drafts", label: "My drafts" };
+const ADMIN_LINK = { href: "/admin", label: "Admin" };
 
 export function SiteHeader() {
   const { isAuthenticated, isLoading, login, logout, user } = useAuth();
   const [location] = useLocation();
+  // Only admins see the Admin link. The server still checks on /admin itself.
+  const { isAdmin } = useIsAdmin();
+  const NAV = isAdmin ? [DRAFTS_LINK, ADMIN_LINK] : [DRAFTS_LINK];
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-8">

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
+import { useRecordEvent } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/button";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -7,6 +9,16 @@ export default function Home() {
   usePageTitle("");
   const { isAuthenticated, isLoading, login } = useAuth();
   const [, setLocation] = useLocation();
+
+  // Count one visit each time the home page loads. Nothing else is sent.
+  const { mutate: recordEvent } = useRecordEvent();
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (recorded.current) return;
+    recorded.current = true;
+    recordEvent({ data: { type: "visit" } }, { onError: () => {} });
+  }, [recordEvent]);
+
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-5 py-20 sm:px-8 sm:py-28">
       <div className="max-w-3xl pl-fade">

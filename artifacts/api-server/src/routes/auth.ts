@@ -128,7 +128,7 @@ async function upsertUser(claims: Record<string, unknown>) {
 
   // First time we have seen this person: count it as a sign-up.
   if (!existing) {
-    await db.insert(eventsTable).values({ type: 'sign_up', userId: user.id });
+    await db.insert(eventsTable).values({ type: 'signup', userId: user.id });
   }
   return user;
 }

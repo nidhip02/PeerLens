@@ -1,7 +1,7 @@
 import { index, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
-export const EVENT_TYPES = ["page_visit", "sign_up", "upload", "re_upload"] as const;
+export const EVENT_TYPES = ["visit", "signup", "upload", "re_upload"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 // Usage counters only. This table has no free-text column on purpose, so

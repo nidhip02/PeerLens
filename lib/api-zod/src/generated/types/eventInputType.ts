@@ -10,5 +10,5 @@ export type EventInputType = typeof EventInputType[keyof typeof EventInputType];
 
 
 export const EventInputType = {
-  page_visit: 'page_visit',
+  visit: 'visit',
 } as const;
