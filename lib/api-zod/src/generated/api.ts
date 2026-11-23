@@ -211,6 +211,9 @@ export const ListDraftCitationsResponseItem = zod.object({
   "referenceTitle": zod.string().nullable(),
   "doi": zod.string().nullable(),
   "arxivId": zod.string().nullable(),
+  "openalexId": zod.string().nullable(),
+  "referenceKind": zod.union([zod.literal('paper'),zod.literal('other'),zod.literal(null)]).nullable().describe('paper when the reference is formatted like a journal or conference paper; other for books, websites, software'),
+  "existenceStatus": zod.union([zod.literal('found'),zod.literal('not_found'),zod.literal('ambiguous'),zod.literal(null)]).nullable().describe('Whether the open catalogues know the cited work. Null when it could not be looked up.'),
   "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable()
 })
 export const ListDraftCitationsResponse = zod.array(ListDraftCitationsResponseItem)
@@ -296,7 +299,12 @@ export const GetDraftExtractionResponse = zod.object({
   "year": zod.int().nullable(),
   "venue": zod.string().nullable(),
   "doi": zod.string().nullable(),
-  "arxivId": zod.string().nullable()
+  "arxivId": zod.string().nullable(),
+  "openalexId": zod.string().nullish(),
+  "kind": zod.enum(['paper', 'other']).optional(),
+  "existenceStatus": zod.union([zod.literal('found'),zod.literal('not_found'),zod.literal('ambiguous'),zod.literal(null)]).nullish(),
+  "matchedTitle": zod.string().nullish().describe('The title the catalogue has for the matched work'),
+  "foundVia": zod.string().nullish().describe('crossref, arxiv, openalex or doi.org')
 }))
 })
 

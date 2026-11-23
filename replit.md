@@ -38,7 +38,7 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and step 1 of the check (text extraction) are built; citations are not checked yet.
+- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 3 of the check (text extraction, finding citations, checking that references exist) are built; citations are not labelled yet.
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 
@@ -75,10 +75,22 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Starts by itself after upload (`artifacts/api-server/src/lib/checkJob.ts`). It runs inside the API server, one draft at a time, outside any web request. Drafts left unfinished by a restart are picked up when the server starts; a draft is given up on after 3 attempts.
 - Status goes Checking → Done, or Failed with a message from `CHECK_ERRORS`. Messages must never contain draft text. Logs carry only the draft id and the kind of error.
 - One bad reference or citation must never fail the draft: keep it as raw text / "Couldn't check" and continue.
-- Steps 1 and 2 exist so far. Step 1: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. Step 2 (`lib/extract/citations.ts`, pattern matching only, no LLM): split the body into sentences, find numbered and author-year citations, link each to a reference, and save one `citations` row per sentence + reference pair, at most 150 per draft in reading order. Citations that cannot be linked are skipped and counted in `drafts.citation_markers_missed`; the total found is in `drafts.citations_found`. "Done" does not yet mean citations were checked: rows have no label yet. Later steps go where the comment in `checkJob.ts` says.
+- Steps 1, 2 and 3 exist so far. Step 1: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. Step 2 (`lib/extract/citations.ts`, pattern matching only, no LLM): split the body into sentences, find numbered and author-year citations, link each to a reference, and save one `citations` row per sentence + reference pair, at most 150 per draft in reading order. Citations that cannot be linked are skipped and counted in `drafts.citation_markers_missed`; the total found is in `drafts.citations_found`. "Done" does not yet mean citations were checked: rows have no label yet. Later steps go where the comment in `checkJob.ts` says.
 - LLM settings come from the secrets `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible, temperature 0). Without them references are kept as raw text and the draft still finishes. Only reference-list entries are sent to the LLM in this step, never body text.
 - Extracted text is stored only in the `draft_extractions` table. Cleanup deletes the row once the draft is past `delete_after`; deleting the account deletes it too. Do not store draft text anywhere else (not in events, not in logs).
 - Admins can view the extracted text of their own drafts on /admin, and run the check again. Admins cannot see other users' drafts; keep it that way.
 - To try the extraction on a PDF file from the Shell: `pnpm --filter @workspace/api-server run extract -- path/to/file.pdf` (add `--all` to print everything, `--no-llm` to skip the LLM).
 - `citations.citing_sentence` is draft text. Cleanup sets it to null once the draft is past `delete_after` (user's decision); the reference and label on the row are kept. Any later column that quotes the draft (for example an explanation) must be blanked there too, or must not quote the draft.
 - Add `--citations` to the extract command to list the citations found.
+
+## Checking that references exist (step 3)
+- Code in `artifacts/api-server/src/lib/sources/`. Runs in the background check after the references are parsed, for every reference in the list (not only cited ones).
+- Order: DOI in Crossref (then doi.org for DOIs Crossref does not issue) → arXiv id in the arXiv API (all ids of a draft in one request) → search Crossref, then OpenAlex. A search result counts only if the title similarity is 0.9 or more, the year is within 1 and a first author is named in the entry.
+- Statuses: `found`, `not_found`, `ambiguous` (same title but year or authors do not fit; a DOI or arXiv id that leads to a different title; an entry that gives only the start of a longer title). No status (null) means a catalogue could not be asked; never turn that into `not_found`.
+- `kind` is `paper` or `other`. "Not found" is a warning only for `paper`; for books, websites and software it means "couldn't check". "Found" gets no special colour or wording: it only says the work exists.
+- Every request carries the contact email (`artifacts/api-server/src/lib/contact.ts`, keep equal to the frontend's `contact.ts`), goes one at a time per catalogue with a pause, and is retried. Requests are never logged: they contain reference titles.
+- Results are cached in the `sources` table, shared across users and never deleted with an account. So nothing from a draft may be stored there: title lookups are keyed by a one-way hash, and all other columns come from the catalogue. `not_found` and `ambiguous` are asked again after 7 days.
+- Without the LLM secrets there is no separated title; the search then uses a guessed title and accepts a result only if its title appears in the entry text.
+- OpenAlex allows about 100 searches a day without a key. Optional secret `OPENALEX_API_KEY` is sent when set.
+- Results are stored on the references in `draft_extractions` (deleted at 24 hours) and on the `citations` rows. A reference that is not cited in the body therefore has no lasting record yet.
+- Add `--exists` to the extract command to run this check from the Shell.

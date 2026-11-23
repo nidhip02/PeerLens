@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ExistenceStatus } from "@/components/existence-status";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetDraftExtractionQueryKey,
@@ -75,6 +76,7 @@ function Citations({ draft }: { draft: Draft }) {
                   {c.referenceTitle ? <span className="font-serif text-sm text-foreground"> · {c.referenceTitle}</span> : null}
                   <span className="block">{c.referenceText}</span>
                 </p>
+                <ExistenceStatus status={c.existenceStatus} kind={c.referenceKind} />
               </div>
             </li>
           ))}
@@ -102,6 +104,7 @@ function Extraction({ draftId }: { draftId: number }) {
 
   const x = q.data;
   const parsed = x.references.filter((r) => r.parseStatus === "parsed").length;
+  const count = (status: string) => x.references.filter((r) => r.existenceStatus === status).length;
   return (
     <div className="mt-8 space-y-10" data-testid="panel-extraction">
       <p className="text-sm text-muted-foreground" data-testid="text-extraction-summary">
@@ -116,6 +119,10 @@ function Extraction({ draftId }: { draftId: number }) {
 
       <section>
         <h3 className="text-lg font-medium">References</h3>
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="text-existence-summary">
+          {count("found")} found, {count("not_found")} not found ({x.references.filter((r) => r.existenceStatus === "not_found" && r.kind === "paper").length} of
+          them look like papers), {count("ambiguous")} ambiguous, {x.references.filter((r) => !r.existenceStatus).length} not looked up.
+        </p>
         <ol className="mt-3 divide-y divide-border border-y border-border">
           {x.references.map((r) => (
             <li key={r.index} className="grid gap-1 py-4 sm:grid-cols-[4rem_1fr] sm:gap-4" data-testid={"row-reference-" + r.index}>
@@ -134,13 +141,12 @@ function Extraction({ draftId }: { draftId: number }) {
                 ) : (
                   <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-destructive">Kept as raw text</p>
                 )}
-                {(r.doi || r.arxivId) && (
+                {(r.doi || r.arxivId || r.openalexId) && (
                   <p className="mt-1 font-mono text-xs break-all">
-                    {r.doi ? "DOI " + r.doi : ""}
-                    {r.doi && r.arxivId ? " · " : ""}
-                    {r.arxivId ? "arXiv " + r.arxivId : ""}
+                    {[r.doi && "DOI " + r.doi, r.arxivId && "arXiv " + r.arxivId, r.openalexId && "OpenAlex " + r.openalexId].filter(Boolean).join(" · ")}
                   </p>
                 )}
+                <ExistenceStatus status={r.existenceStatus} kind={r.kind} matchedTitle={r.matchedTitle} foundVia={r.foundVia} />
                 <p className="mt-2 break-words text-xs text-muted-foreground">{r.raw}</p>
               </div>
             </li>

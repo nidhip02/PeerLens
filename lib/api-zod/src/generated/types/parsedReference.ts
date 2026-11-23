@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ParsedReferenceExistenceStatus } from './parsedReferenceExistenceStatus';
+import type { ParsedReferenceKind } from './parsedReferenceKind';
 import type { ParsedReferenceParseStatus } from './parsedReferenceParseStatus';
 
 export interface ParsedReference {
@@ -23,4 +25,19 @@ export interface ParsedReference {
   doi: string | null;
   /** @nullable */
   arxivId: string | null;
+  /** @nullable */
+  openalexId?: string | null;
+  kind?: ParsedReferenceKind;
+  /** @nullable */
+  existenceStatus?: ParsedReferenceExistenceStatus;
+  /**
+     * The title the catalogue has for the matched work
+     * @nullable
+     */
+  matchedTitle?: string | null;
+  /**
+     * crossref, arxiv, openalex or doi.org
+     * @nullable
+     */
+  foundVia?: string | null;
 }

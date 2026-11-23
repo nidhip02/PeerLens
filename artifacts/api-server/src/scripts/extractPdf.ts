@@ -66,3 +66,34 @@ if (args.includes("--citations")) {
     console.log(`   reference: ${p.referenceIndex}. ${short(text.references[p.referenceIndex - 1].raw, 200)}`);
   });
 }
+
+// Add --exists to look every reference up in Crossref, arXiv and OpenAlex.
+// Uses (and fills) the same sources table as the app.
+if (args.includes("--exists")) {
+  const { checkReferencesExist } = await import("../lib/sources/existence");
+  const references = await parseReferences(args.includes("--no-llm") ? [] : text.references);
+  if (references.length === 0) {
+    for (const [i, r] of text.references.entries()) {
+      references.push({
+        index: i + 1, page: r.page, raw: r.raw, parseStatus: "raw", title: null, authors: [], year: null, venue: null,
+        doi: findDoi(r.raw), arxivId: findArxivId(r.raw), openalexId: null, kind: "other", existenceStatus: null, matchedTitle: null, foundVia: null,
+      });
+    }
+  }
+  const started = Date.now();
+  const summary = await checkReferencesExist(references);
+  console.log("\n=== DO THE REFERENCES EXIST? ===");
+  const label = { found: "Found", not_found: "NOT FOUND", ambiguous: "Ambiguous" } as const;
+  for (const r of references) {
+    const status = r.existenceStatus ? label[r.existenceStatus] : "lookup failed";
+    const how = r.foundVia ? ` via ${r.foundVia}` : "";
+    console.log(`${r.index}. ${status}${how} (${r.kind}) ${short(r.raw, 150)}`);
+    if (r.existenceStatus === "ambiguous" && r.matchedTitle) console.log(`     closest: ${short(r.matchedTitle, 150)}`);
+    if (args.includes("--all") && r.existenceStatus === "found") console.log(`     matched: ${short(r.matchedTitle ?? "(no title given)", 120)}  doi: ${r.doi ?? "-"}  arxiv: ${r.arxivId ?? "-"}  openalex: ${r.openalexId ?? "-"}`);
+  }
+  console.log(
+    `\n${summary.found} found, ${summary.notFound} not found, ${summary.ambiguous} ambiguous, ${summary.failed} could not be looked up. ` +
+      `${summary.fromCache} answered from the saved lookups. Took ${Math.round((Date.now() - started) / 1000)} s.`,
+  );
+  process.exit(0);
+}

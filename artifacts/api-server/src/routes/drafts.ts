@@ -98,6 +98,9 @@ router.get("/drafts/:id/citations", async (req, res) => {
       referenceTitle: citationsTable.referenceTitle,
       doi: citationsTable.doi,
       arxivId: citationsTable.arxivId,
+      openalexId: citationsTable.openalexId,
+      referenceKind: citationsTable.referenceKind,
+      existenceStatus: citationsTable.existenceStatus,
       label: citationsTable.label,
     })
     .from(citationsTable)

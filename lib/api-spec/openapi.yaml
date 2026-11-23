@@ -620,7 +620,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, label]
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, label]
       properties:
         id:
           type: integer
@@ -642,6 +642,16 @@ components:
           type: ["string", "null"]
         arxivId:
           type: ["string", "null"]
+        openalexId:
+          type: ["string", "null"]
+        referenceKind:
+          type: ["string", "null"]
+          enum: [paper, other, null]
+          description: paper when the reference is formatted like a journal or conference paper; other for books, websites, software
+        existenceStatus:
+          type: ["string", "null"]
+          enum: [found, not_found, ambiguous, null]
+          description: Whether the open catalogues know the cited work. Null when it could not be looked up.
         label:
           type: ["string", "null"]
           enum: [exact_passage, citation_not_supported, couldnt_check, null]
@@ -725,6 +735,20 @@ components:
           type: ["string", "null"]
         arxivId:
           type: ["string", "null"]
+        openalexId:
+          type: ["string", "null"]
+        kind:
+          type: string
+          enum: [paper, other]
+        existenceStatus:
+          type: ["string", "null"]
+          enum: [found, not_found, ambiguous, null]
+        matchedTitle:
+          type: ["string", "null"]
+          description: The title the catalogue has for the matched work
+        foundVia:
+          type: ["string", "null"]
+          description: crossref, arxiv, openalex or doi.org
     DraftExtraction:
       type: object
       required: [draftId, pageCount, createdAt, llmConfigured, body, leftOut, references]

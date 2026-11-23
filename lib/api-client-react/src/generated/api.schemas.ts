@@ -90,6 +90,31 @@ export interface Draft {
 }
 
 /**
+ * paper when the reference is formatted like a journal or conference paper; other for books, websites, software
+ * @nullable
+ */
+export type CitationReferenceKind = typeof CitationReferenceKind[keyof typeof CitationReferenceKind] | null;
+
+
+export const CitationReferenceKind = {
+  paper: 'paper',
+  other: 'other',
+} as const;
+
+/**
+ * Whether the open catalogues know the cited work. Null when it could not be looked up.
+ * @nullable
+ */
+export type CitationExistenceStatus = typeof CitationExistenceStatus[keyof typeof CitationExistenceStatus] | null;
+
+
+export const CitationExistenceStatus = {
+  found: 'found',
+  not_found: 'not_found',
+  ambiguous: 'ambiguous',
+} as const;
+
+/**
  * @nullable
  */
 export type CitationLabel = typeof CitationLabel[keyof typeof CitationLabel] | null;
@@ -125,6 +150,18 @@ export interface Citation {
   doi: string | null;
   /** @nullable */
   arxivId: string | null;
+  /** @nullable */
+  openalexId: string | null;
+  /**
+     * paper when the reference is formatted like a journal or conference paper; other for books, websites, software
+     * @nullable
+     */
+  referenceKind: CitationReferenceKind;
+  /**
+     * Whether the open catalogues know the cited work. Null when it could not be looked up.
+     * @nullable
+     */
+  existenceStatus: CitationExistenceStatus;
   /** @nullable */
   label: CitationLabel;
 }
@@ -174,6 +211,26 @@ export const ParsedReferenceParseStatus = {
   raw: 'raw',
 } as const;
 
+export type ParsedReferenceKind = typeof ParsedReferenceKind[keyof typeof ParsedReferenceKind];
+
+
+export const ParsedReferenceKind = {
+  paper: 'paper',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ParsedReferenceExistenceStatus = typeof ParsedReferenceExistenceStatus[keyof typeof ParsedReferenceExistenceStatus] | null;
+
+
+export const ParsedReferenceExistenceStatus = {
+  found: 'found',
+  not_found: 'not_found',
+  ambiguous: 'ambiguous',
+} as const;
+
 export interface ParsedReference {
   index: number;
   page: number;
@@ -190,6 +247,21 @@ export interface ParsedReference {
   doi: string | null;
   /** @nullable */
   arxivId: string | null;
+  /** @nullable */
+  openalexId?: string | null;
+  kind?: ParsedReferenceKind;
+  /** @nullable */
+  existenceStatus?: ParsedReferenceExistenceStatus;
+  /**
+     * The title the catalogue has for the matched work
+     * @nullable
+     */
+  matchedTitle?: string | null;
+  /**
+     * crossref, arxiv, openalex or doi.org
+     * @nullable
+     */
+  foundVia?: string | null;
 }
 
 export interface DraftExtraction {

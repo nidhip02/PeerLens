@@ -5,7 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CitationExistenceStatus } from './citationExistenceStatus';
 import type { CitationLabel } from './citationLabel';
+import type { CitationReferenceKind } from './citationReferenceKind';
 
 export interface Citation {
   id: number;
@@ -31,6 +33,18 @@ export interface Citation {
   doi: string | null;
   /** @nullable */
   arxivId: string | null;
+  /** @nullable */
+  openalexId: string | null;
+  /**
+     * paper when the reference is formatted like a journal or conference paper; other for books, websites, software
+     * @nullable
+     */
+  referenceKind: CitationReferenceKind;
+  /**
+     * Whether the open catalogues know the cited work. Null when it could not be looked up.
+     * @nullable
+     */
+  existenceStatus: CitationExistenceStatus;
   /** @nullable */
   label: CitationLabel;
 }

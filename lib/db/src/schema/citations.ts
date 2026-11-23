@@ -1,5 +1,6 @@
 import { index, integer, pgTable, real, serial, text } from "drizzle-orm/pg-core";
 import { draftsTable } from "./drafts";
+import { EXISTENCE_STATUSES } from "./sources";
 
 // The only labels a citation can ever have. There is deliberately no
 // "supported" label: when unsure, use "couldnt_check".
@@ -32,7 +33,13 @@ export const citationsTable = pgTable(
     referenceTitle: text("reference_title"),
     doi: text("doi"),
     arxivId: text("arxiv_id"),
-    existenceStatus: text("existence_status"),
+    openalexId: text("openalex_id"),
+    // "paper" when the reference is formatted like a journal or conference
+    // paper, "other" for books, websites, software and the like.
+    referenceKind: text("reference_kind", { enum: ["paper", "other"] }),
+    // Whether the open catalogues know the cited work. Null when the lookup
+    // itself did not work (for example a catalogue was unreachable).
+    existenceStatus: text("existence_status", { enum: EXISTENCE_STATUSES }),
     retractionStatus: text("retraction_status"),
     sourceType: text("source_type"),
     publisher: text("publisher"),

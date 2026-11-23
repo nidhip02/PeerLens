@@ -5,6 +5,7 @@ import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
+import { checkReferencesExist } from "./sources/existence";
 
 // The background check of a draft. It runs inside the server but outside any
 // web request, so uploading returns straight away and pages never wait for it.
@@ -91,6 +92,15 @@ async function checkDraft(draftId: number) {
   // not throw for a bad entry.
   const references = await parseReferences(text.references);
 
+  // Step 3: does each reference exist? Asks the open catalogues, politely
+  // and therefore slowly. A reference that cannot be looked up is left
+  // without a status; it never fails the draft.
+  const existence = await checkReferencesExist(references);
+  logger.info(
+    `draft id ${draftId}: ${existence.found} references found, ${existence.notFound} not found, ${existence.ambiguous} ambiguous, ` +
+      `${existence.failed} not looked up, ${existence.fromCache} from saved lookups`,
+  );
+
   // Step 2: find every in-text citation in the body and link it to its
   // reference. Citations that cannot be linked are skipped but counted.
   const search = findCitations(text.body, references);
@@ -135,12 +145,15 @@ async function checkDraft(draftId: number) {
             referenceTitle: reference.title,
             doi: reference.doi,
             arxivId: reference.arxivId,
+            openalexId: reference.openalexId,
+            referenceKind: reference.kind,
+            existenceStatus: reference.existenceStatus,
           };
         }),
       );
     }
 
-    // Later steps (looking up each source, comparing it with the citing
+    // Later steps (reading each source, comparing it with the citing
     // sentence) are not built yet. When they are, they run before "done".
     await tx
       .update(draftsTable)

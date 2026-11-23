@@ -18,6 +18,16 @@ export interface ParsedReference {
   venue: string | null;
   doi: string | null;
   arxivId: string | null;
+  // Filled in by the existence check (lib/sources/existence.ts).
+  openalexId: string | null;
+  // "paper": formatted like a journal or conference paper. "other": a book,
+  // website, software and so on, which the catalogues often do not list.
+  kind: "paper" | "other";
+  // Null: not looked up, or the lookup itself did not work.
+  existenceStatus: "found" | "not_found" | "ambiguous" | null;
+  // The title the catalogue has for the work it matched, and which catalogue.
+  matchedTitle: string | null;
+  foundVia: string | null;
 }
 
 const BATCH_SIZE = 8;
@@ -143,6 +153,11 @@ export async function parseReferences(entries: ReferenceEntry[]): Promise<Parsed
     // Free and exact, so done first and for every entry.
     doi: findDoi(entry.raw),
     arxivId: findArxivId(entry.raw),
+    openalexId: null,
+    kind: "other",
+    existenceStatus: null,
+    matchedTitle: null,
+    foundVia: null,
   }));
   if (!llmConfigured()) return references;
 
