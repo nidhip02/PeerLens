@@ -197,7 +197,8 @@ router.get('/callback', async (req: Request, res: Response) => {
       expectedState,
       idTokenExpected: true,
     });
-  } catch {
+  } catch (error) {
+    req.log.warn(getSafeErrorMetadata(error), 'Log in could not be completed');
     res.redirect('/api/login');
     return;
   }
