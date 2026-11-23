@@ -1,0 +1,75 @@
+import { Link, useParams } from "wouter";
+import { useAuth } from "@workspace/replit-auth-web";
+import { useGetDraft, getGetDraftQueryKey } from "@workspace/api-client-react";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageShell, Note } from "@/components/page-shell";
+import { LoginPrompt, AuthSkeleton } from "@/components/login-prompt";
+import { StatusLabel } from "@/components/status-label";
+import { formatDateTime } from "@/lib/format";
+import { usePageTitle } from "@/hooks/use-page-title";
+
+export default function DraftDetail() {
+  const params = useParams<{ id: string }>();
+  const id = Number(params.id);
+  const validId = Number.isInteger(id) && id > 0 ? id : 0;
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const q = useGetDraft(validId, { query: { enabled: !!validId && isAuthenticated, queryKey: getGetDraftQueryKey(validId), retry: false } });
+  usePageTitle(q.data?.filename ?? "Draft");
+
+  const notFound = !validId || (q.error as { status?: number } | null)?.status === 404;
+
+  let title = "Draft";
+  let body;
+  if (authLoading) body = <AuthSkeleton />;
+  else if (!isAuthenticated) body = <LoginPrompt />;
+  else if (notFound) {
+    title = "Draft not found";
+    body = (
+      <div data-testid="panel-not-found">
+        <Note>This draft does not exist, belongs to another account, or has already been deleted.</Note>
+      </div>
+    );
+  } else if (q.isLoading) {
+    body = (
+      <div className="space-y-4" aria-busy="true">
+        <div className="h-6 w-72 animate-pulse rounded-sm bg-muted" />
+        <div className="h-4 w-48 animate-pulse rounded-sm bg-muted" />
+      </div>
+    );
+  } else if (q.isError || !q.data) {
+    body = (
+      <div data-testid="panel-error">
+        <p className="text-sm text-muted-foreground">This draft could not be loaded.</p>
+        <Button variant="outline" className="mt-4 rounded-sm" onClick={() => q.refetch()} data-testid="button-retry">Try again</Button>
+      </div>
+    );
+  } else {
+    const d = q.data;
+    title = d.filename;
+    body = (
+      <div className="space-y-10">
+        <dl className="grid gap-6 sm:grid-cols-3">
+          <div><dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Status</dt><dd className="mt-2"><StatusLabel status={d.status} testId="status-draft" /></dd></div>
+          <div><dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Uploaded</dt><dd className="mt-2 text-sm" data-testid="text-uploaded">{formatDateTime(d.createdAt)}</dd></div>
+          <div><dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">File deleted</dt><dd className="mt-2 text-sm" data-testid="text-delete-after">{formatDateTime(d.deleteAfter)}</dd></div>
+        </dl>
+        {d.status === "failed" && d.errorMessage && (
+          <p className="max-w-prose border-l-2 border-destructive pl-4 text-sm text-destructive" data-testid="text-error-message">{d.errorMessage}</p>
+        )}
+        <Note>Citation results will appear here.</Note>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="mx-auto w-full max-w-5xl px-5 pt-8 sm:px-8">
+        <Link href="/drafts" data-testid="link-back" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5" /> My drafts
+        </Link>
+      </div>
+      <PageShell kicker="Draft" title={title}>{body}</PageShell>
+    </>
+  );
+}

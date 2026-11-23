@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "PeerLens"
+description = "PeerLens is a web app for computer science and machine learning researchers at Cornell that checks every citation in an uploaded PDF draft. It lists a signed-in user's drafts with their status and will show, per citation, whether an exact passage was found, the citation is not supported, or it could not be checked."
+version = "1.0.0"
+id = "artifacts/peerlens"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24240
+
+[services.development]
+run = "pnpm --filter @workspace/peerlens run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/peerlens", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/peerlens/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24240"
+BASE_PATH = "/"
