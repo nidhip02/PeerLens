@@ -14,7 +14,7 @@ export default function DraftDetail() {
   const id = Number(params.id);
   const validId = Number.isInteger(id) && id > 0 ? id : 0;
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const q = useGetDraft(validId, { query: { enabled: !!validId && isAuthenticated, queryKey: getGetDraftQueryKey(validId), retry: false } });
+  const q = useGetDraft(validId, { query: { enabled: !!validId && isAuthenticated, queryKey: getGetDraftQueryKey(validId), retry: false, refetchInterval: (query) => (query.state.data?.status === "checking" || query.state.data?.status === "uploaded" ? 4000 : false) } });
   usePageTitle(q.data?.filename ?? "Draft");
 
   const notFound = !validId || (q.error as { status?: number } | null)?.status === 404;
@@ -57,7 +57,12 @@ export default function DraftDetail() {
         {d.status === "failed" && d.errorMessage && (
           <p className="max-w-prose border-l-2 border-destructive pl-4 text-sm text-destructive" data-testid="text-error-message">{d.errorMessage}</p>
         )}
-        <Note>Citation results will appear here.</Note>
+        {d.status === "checking" && (
+          <p className="max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed" role="status" data-testid="text-checking-message">
+            We're checking your citations. This can take a few minutes. You can leave this page.
+          </p>
+        )}
+        {d.status !== "failed" && d.status !== "checking" && <Note>Citation results will appear here.</Note>}
       </div>
     );
   }

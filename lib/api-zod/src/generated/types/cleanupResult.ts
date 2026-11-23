@@ -8,5 +8,6 @@
 
 export interface CleanupResult {
   deletedDraftFiles: number;
+  deletedExtractedTexts: number;
   deletedUnfinishedUploads: number;
 }

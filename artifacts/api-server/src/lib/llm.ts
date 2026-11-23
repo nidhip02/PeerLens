@@ -1,0 +1,85 @@
+// Talks to the AI model through any OpenAI-compatible API (Groq is one).
+// Settings come from three secrets: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL.
+//
+// Nothing sent to or received from the model is ever logged.
+
+export class LlmNotConfiguredError extends Error {}
+export class LlmRequestError extends Error {
+  constructor(public status: number) {
+    super(`LLM request failed with status ${status}`);
+  }
+}
+
+function settings() {
+  const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/+$/, "");
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  const model = process.env.LLM_MODEL?.trim();
+  if (!baseUrl || !apiKey || !model) return null;
+  return { baseUrl, apiKey, model };
+}
+
+export function llmConfigured(): boolean {
+  return settings() !== null;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Some OpenAI-compatible servers do not know the "JSON only" switch. If one
+// rejects it, stop sending it; the prompt asks for JSON only as well.
+let jsonModeSupported = true;
+
+// Sends one question and returns the model's answer as text.
+// Temperature 0: the same input should give the same answer.
+export async function askForJson(system: string, user: string): Promise<string> {
+  const config = settings();
+  if (!config) throw new LlmNotConfiguredError();
+
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
+        body: JSON.stringify({
+          model: config.model,
+          temperature: 0,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          ...(jsonModeSupported ? { response_format: { type: "json_object" } } : {}),
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch {
+      // Network problem or timeout.
+      if (attempt >= 2) throw new LlmRequestError(0);
+      await sleep(2000 * (attempt + 1));
+      continue;
+    }
+
+    if (response.ok) {
+      const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const content = data.choices?.[0]?.message?.content;
+      return typeof content === "string" ? content : "";
+    }
+
+    // Empty the reply without reading it into a log.
+    await response.text().catch(() => "");
+
+    if (response.status === 400 && jsonModeSupported) {
+      // Either the switch is unknown, or the model's answer was not valid
+      // JSON (Groq reports that as 400). Try once more without the switch.
+      jsonModeSupported = false;
+      if (attempt >= 2) throw new LlmRequestError(400);
+      continue;
+    }
+    // Too many requests, or the service is busy: wait, then try again.
+    if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+      const wait = Number(response.headers.get("retry-after"));
+      await sleep(Math.min(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000 * (attempt + 1), 30_000));
+      continue;
+    }
+    throw new LlmRequestError(response.status);
+  }
+}

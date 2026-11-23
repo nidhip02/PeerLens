@@ -1,0 +1,132 @@
+import { db, draftExtractionsTable, draftsTable } from "@workspace/db";
+import { and, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { downloadStoredFile } from "./draftFiles";
+import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract";
+import { parseReferences } from "./extract/parseReferences";
+import { logger } from "./logger";
+
+// The background check of a draft. It runs inside the server but outside any
+// web request, so uploading returns straight away and pages never wait for it.
+//
+// Rules:
+//  - Draft text is never logged. Log lines carry the draft id and nothing else.
+//  - A problem with one reference or citation must not fail the draft: that
+//    item is kept as raw text / marked "Couldn't check" and the job goes on.
+//  - The draft only becomes "failed" when the draft as a whole cannot be read.
+
+const MAX_ATTEMPTS = 3;
+
+// Messages shown to the user. They never contain draft text.
+export const CHECK_ERRORS = {
+  unreadable: "We couldn't open this PDF. It may be damaged or password-protected. Please export it again and upload the new file.",
+  noText: "We couldn't read any text in this PDF. It may be a scan (pictures of pages). Please upload a PDF with selectable text.",
+  noReferences: "We couldn't find a reference list in this draft. Check that it has a section called References or Bibliography.",
+  tooLong: "This draft has more than 400 pages, which is more than we can check. Please upload a shorter PDF.",
+  fileGone: "This draft's file was deleted before checking finished. Please upload it again.",
+  generic: "Something went wrong while checking this draft. Please upload it again.",
+} as const;
+
+class FriendlyError extends Error {}
+
+const queue: number[] = [];
+let working = false;
+
+// Adds a draft to the line. Returns immediately.
+export function enqueueDraftCheck(draftId: number) {
+  if (!queue.includes(draftId)) queue.push(draftId);
+  if (!working) void work();
+}
+
+async function work() {
+  working = true;
+  try {
+    for (let draftId = queue.shift(); draftId !== undefined; draftId = queue.shift()) {
+      try {
+        await checkDraft(draftId);
+      } catch (error) {
+        const message = error instanceof FriendlyError ? error.message : CHECK_ERRORS.generic;
+        // Only the kind of error is logged. Its message could quote the file.
+        logger.error({ errorType: error instanceof Error ? error.constructor.name : "unknown" }, `check failed for draft id ${draftId}`);
+        await db
+          .update(draftsTable)
+          .set({ status: "failed", errorMessage: message })
+          .where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking")))
+          .catch(() => logger.error(`could not mark draft id ${draftId} as failed`));
+      }
+    }
+  } finally {
+    working = false;
+  }
+}
+
+async function checkDraft(draftId: number) {
+  // Count this attempt first, so a draft that crashes the whole server is
+  // given up on after a few tries instead of being retried on every restart.
+  const [draft] = await db
+    .update(draftsTable)
+    .set({ checkAttempts: sql`${draftsTable.checkAttempts} + 1` })
+    .where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking")))
+    .returning({ storageKey: draftsTable.storageKey, attempts: draftsTable.checkAttempts });
+  if (!draft) return; // Deleted, or already finished.
+  if (!draft.storageKey) throw new FriendlyError(CHECK_ERRORS.fileGone);
+  if (draft.attempts > MAX_ATTEMPTS) throw new FriendlyError(CHECK_ERRORS.generic);
+
+  const file = await downloadStoredFile(draft.storageKey);
+  if (!file) throw new FriendlyError(CHECK_ERRORS.fileGone);
+
+  // Step 1: read the text, find the main body and the reference list.
+  let text;
+  try {
+    text = await extractDraftText(new Uint8Array(file));
+  } catch (error) {
+    if (error instanceof PdfTooLongError) throw new FriendlyError(CHECK_ERRORS.tooLong);
+    if (error instanceof PdfUnreadableError) throw new FriendlyError(CHECK_ERRORS.unreadable);
+    throw error;
+  }
+  if (!text.hasAnyText) throw new FriendlyError(CHECK_ERRORS.noText);
+  if (text.references.length === 0) throw new FriendlyError(CHECK_ERRORS.noReferences);
+
+  // Entries the AI model cannot parse come back as raw text; this call does
+  // not throw for a bad entry.
+  const references = await parseReferences(text.references);
+
+  // Save the text only if the draft still exists and is still inside its
+  // 24 hours. The row is locked so the cleanup cannot slip in between.
+  const saved = await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ id: draftsTable.id })
+      .from(draftsTable)
+      .where(
+        and(
+          eq(draftsTable.id, draftId),
+          eq(draftsTable.status, "checking"),
+          isNotNull(draftsTable.storageKey),
+          gt(draftsTable.deleteAfter, new Date()),
+        ),
+      )
+      .for("update");
+    if (!current) return false;
+    const values = { pageCount: text.pageCount, body: text.body, leftOut: text.leftOut, references, createdAt: new Date() };
+    await tx
+      .insert(draftExtractionsTable)
+      .values({ draftId, ...values })
+      .onConflictDoUpdate({ target: draftExtractionsTable.draftId, set: values });
+
+    // Later steps (finding each citation, looking up its source, comparing
+    // them) are not built yet. When they are, they run here, before "done".
+    await tx.update(draftsTable).set({ status: "done", errorMessage: null }).where(eq(draftsTable.id, draftId));
+    return true;
+  });
+  if (saved) logger.info(`checked draft id ${draftId}`);
+}
+
+// Called when the server starts: pick up drafts whose check was cut short by
+// a restart, and drafts that were uploaded but never started.
+export async function resumeUnfinishedChecks() {
+  const unfinished = await db
+    .update(draftsTable)
+    .set({ status: "checking" })
+    .where(and(inArray(draftsTable.status, ["uploaded", "checking"]), isNotNull(draftsTable.storageKey)))
+    .returning({ id: draftsTable.id });
+  for (const draft of unfinished) enqueueDraftCheck(draft.id);
+}

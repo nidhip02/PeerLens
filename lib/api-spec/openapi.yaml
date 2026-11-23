@@ -377,6 +377,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/drafts/{id}/extraction:
+    get:
+      operationId: getDraftExtraction
+      tags: [admin]
+      summary: Text read out of one of the admin's own drafts (admins only)
+      description: For checking the extraction. Only works on drafts the admin uploaded themselves, never on another user's draft. Gone once the draft is 24 hours old.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Body text and parsed references
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftExtraction"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not the admin's draft, or no extracted text exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/drafts/{id}/recheck:
+    post:
+      operationId: recheckDraft
+      tags: [admin]
+      summary: Run the background check again on one of the admin's own drafts (admins only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The draft, now being checked again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+        "400":
+          description: The file has already been deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not the admin's draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /events:
     post:
       operationId: recordEvent
@@ -528,12 +607,81 @@ components:
           minLength: 1
     CleanupResult:
       type: object
-      required: [deletedDraftFiles, deletedUnfinishedUploads]
+      required: [deletedDraftFiles, deletedExtractedTexts, deletedUnfinishedUploads]
       properties:
         deletedDraftFiles:
           type: integer
+        deletedExtractedTexts:
+          type: integer
         deletedUnfinishedUploads:
           type: integer
+    ExtractedBlock:
+      type: object
+      required: [page, kind, score, text]
+      properties:
+        page:
+          type: integer
+        kind:
+          type: string
+          description: body, heading, front_matter, header_footer, page_number, caption, small_print, table_or_equation or other
+        score:
+          type: number
+          description: 0 to 1, how likely the block is body text
+        text:
+          type: string
+    ParsedReference:
+      type: object
+      required: [index, page, raw, parseStatus, title, authors, year, venue, doi, arxivId]
+      properties:
+        index:
+          type: integer
+        page:
+          type: integer
+        raw:
+          type: string
+        parseStatus:
+          type: string
+          enum: [parsed, raw]
+        title:
+          type: ["string", "null"]
+        authors:
+          type: array
+          items:
+            type: string
+        year:
+          type: ["integer", "null"]
+        venue:
+          type: ["string", "null"]
+        doi:
+          type: ["string", "null"]
+        arxivId:
+          type: ["string", "null"]
+    DraftExtraction:
+      type: object
+      required: [draftId, pageCount, createdAt, llmConfigured, body, leftOut, references]
+      properties:
+        draftId:
+          type: integer
+        pageCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        llmConfigured:
+          type: boolean
+          description: Whether the LLM secrets are set on the server right now
+        body:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedBlock"
+        leftOut:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedBlock"
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParsedReference"
     ConsentStatus:
       type: object
       required: [consentedAt]

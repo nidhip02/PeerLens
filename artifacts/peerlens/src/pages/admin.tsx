@@ -3,6 +3,7 @@ import { useRunCleanup } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/page-shell";
 import { AuthSkeleton } from "@/components/login-prompt";
+import { ExtractionViewer } from "@/components/extraction-viewer";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePageTitle } from "@/hooks/use-page-title";
 
@@ -12,7 +13,7 @@ function CleanupTool() {
     <section className="max-w-prose" data-testid="section-cleanup">
       <h2 className="text-xl font-medium">File cleanup</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Uploaded files are deleted once they are more than 24 hours old. This runs by itself every hour. You can also run it now.
+        Uploaded files and the text read out of them are deleted once they are more than 24 hours old. This runs by itself every hour. You can also run it now.
       </p>
       <Button variant="outline" className="mt-5 rounded-sm" disabled={cleanup.isPending} onClick={() => cleanup.mutate()} data-testid="button-run-cleanup">
         {cleanup.isPending ? "Running…" : "Run cleanup now"}
@@ -22,7 +23,8 @@ function CleanupTool() {
       )}
       {cleanup.data && (
         <p className="mt-3 text-sm text-foreground" role="status" data-testid="text-cleanup-result">
-          Deleted {cleanup.data.deletedDraftFiles} draft file{cleanup.data.deletedDraftFiles === 1 ? "" : "s"} and{" "}
+          Deleted {cleanup.data.deletedDraftFiles} draft file{cleanup.data.deletedDraftFiles === 1 ? "" : "s"},{" "}
+          {cleanup.data.deletedExtractedTexts} extracted text{cleanup.data.deletedExtractedTexts === 1 ? "" : "s"} and{" "}
           {cleanup.data.deletedUnfinishedUploads} unfinished upload{cleanup.data.deletedUnfinishedUploads === 1 ? "" : "s"}.
         </p>
       )}
@@ -59,7 +61,14 @@ export default function Admin() {
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">This page is only for PeerLens administrators.</p>
       </div>
     );
-  } else body = <CleanupTool />;
+  } else {
+    body = (
+      <>
+        <CleanupTool />
+        <ExtractionViewer />
+      </>
+    );
+  }
 
   return (
     <PageShell kicker="Administration" title="Admin">

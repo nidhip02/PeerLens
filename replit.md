@@ -38,7 +38,7 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). No upload or citation checking yet.
+- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and step 1 of the check (text extraction) are built; citations are not checked yet.
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 
@@ -67,7 +67,16 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Draft files live only under the private object storage directory. There is deliberately no route that serves a draft file back, and the object storage template's public and generic serving routes are not mounted. Do not add them.
 - Every stored file must have a row that points at it (`drafts.storage_key` or `pending_uploads`), otherwise nothing will ever delete it. Delete the file before deleting the row.
 - Events: `upload` for every draft; `reupload` as well when the same user already has a draft with the same or a similar file name (`earlier_draft_id` points at it). "Similar" compares file names only; the paper's title is not read yet.
-- Cleanup (`artifacts/api-server/src/lib/cleanup.ts`) runs when the server starts and every hour after. It deletes files of drafts past `delete_after` and unfinished uploads older than one hour, and keeps draft and citation rows. It logs only "deleted draft id X". When extracted text is stored anywhere, cleanup and account deletion must delete it too.
+- Cleanup (`artifacts/api-server/src/lib/cleanup.ts`) runs when the server starts and every hour after. It deletes files of drafts past `delete_after` and unfinished uploads older than one hour, and keeps draft and citation rows. It logs only "deleted draft id X". It also deletes extracted text (see below).
 - Admins can run cleanup from the /admin page.
-- The citation check is not built yet, so new drafts stay at "Checking".
 - `@google-cloud/storage` must stay on version 7 (see `.agents/memory`).
+
+## Background check of a draft
+- Starts by itself after upload (`artifacts/api-server/src/lib/checkJob.ts`). It runs inside the API server, one draft at a time, outside any web request. Drafts left unfinished by a restart are picked up when the server starts; a draft is given up on after 3 attempts.
+- Status goes Checking → Done, or Failed with a message from `CHECK_ERRORS`. Messages must never contain draft text. Logs carry only the draft id and the kind of error.
+- One bad reference or citation must never fail the draft: keep it as raw text / "Couldn't check" and continue.
+- Only step 1 exists so far: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. "Done" therefore does not yet mean citations were checked. Later steps go where the comment in `checkJob.ts` says.
+- LLM settings come from the secrets `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible, temperature 0). Without them references are kept as raw text and the draft still finishes. Only reference-list entries are sent to the LLM in this step, never body text.
+- Extracted text is stored only in the `draft_extractions` table. Cleanup deletes the row once the draft is past `delete_after`; deleting the account deletes it too. Do not store draft text anywhere else (not in events, not in logs).
+- Admins can view the extracted text of their own drafts on /admin, and run the check again. Admins cannot see other users' drafts; keep it that way.
+- To try the extraction on a PDF file from the Shell: `pnpm --filter @workspace/api-server run extract -- path/to/file.pdf` (add `--all` to print everything, `--no-llm` to skip the LLM).

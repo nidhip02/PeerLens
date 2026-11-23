@@ -98,7 +98,54 @@ export interface CreateDraftInput {
 
 export interface CleanupResult {
   deletedDraftFiles: number;
+  deletedExtractedTexts: number;
   deletedUnfinishedUploads: number;
+}
+
+export interface ExtractedBlock {
+  page: number;
+  /** body, heading, front_matter, header_footer, page_number, caption, small_print, table_or_equation or other */
+  kind: string;
+  /** 0 to 1, how likely the block is body text */
+  score: number;
+  text: string;
+}
+
+export type ParsedReferenceParseStatus = typeof ParsedReferenceParseStatus[keyof typeof ParsedReferenceParseStatus];
+
+
+export const ParsedReferenceParseStatus = {
+  parsed: 'parsed',
+  raw: 'raw',
+} as const;
+
+export interface ParsedReference {
+  index: number;
+  page: number;
+  raw: string;
+  parseStatus: ParsedReferenceParseStatus;
+  /** @nullable */
+  title: string | null;
+  authors: string[];
+  /** @nullable */
+  year: number | null;
+  /** @nullable */
+  venue: string | null;
+  /** @nullable */
+  doi: string | null;
+  /** @nullable */
+  arxivId: string | null;
+}
+
+export interface DraftExtraction {
+  draftId: number;
+  pageCount: number;
+  createdAt: string;
+  /** Whether the LLM secrets are set on the server right now */
+  llmConfigured: boolean;
+  body: ExtractedBlock[];
+  leftOut: ExtractedBlock[];
+  references: ParsedReference[];
 }
 
 export interface ConsentStatus {

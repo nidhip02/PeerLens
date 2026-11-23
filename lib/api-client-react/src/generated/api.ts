@@ -33,6 +33,7 @@ import type {
   ConsentStatus,
   CreateDraftInput,
   Draft,
+  DraftExtraction,
   DraftUploadRequest,
   DraftUploadTicket,
   ErrorEnvelope,
@@ -1578,6 +1579,182 @@ export const useRunCleanup = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getRunCleanupMutationOptions(options), queryClient);
+    }
+
+export const getGetDraftExtractionUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/drafts/${id}/extraction`
+}
+
+/**
+ * For checking the extraction. Only works on drafts the admin uploaded themselves, never on another user's draft. Gone once the draft is 24 hours old.
+ * @summary Text read out of one of the admin's own drafts (admins only)
+ */
+export const getDraftExtraction = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<DraftExtraction> => {
+
+  return customFetch<DraftExtraction>(getGetDraftExtractionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDraftExtractionQueryKey = (id: number,) => {
+    return [
+    `/api/admin/drafts/${id}/extraction`
+    ] as const;
+    }
+
+
+export const getGetDraftExtractionQueryOptions = <TData = Awaited<ReturnType<typeof getDraftExtraction>>, TError = ErrorType<ErrorEnvelope>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDraftExtractionQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDraftExtraction>>> = ({ signal }) => getDraftExtraction(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDraftExtractionQueryResult = NonNullable<Awaited<ReturnType<typeof getDraftExtraction>>>
+export type GetDraftExtractionQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useGetDraftExtraction<TData = Awaited<ReturnType<typeof getDraftExtraction>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftExtraction>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftExtraction>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDraftExtraction<TData = Awaited<ReturnType<typeof getDraftExtraction>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftExtraction>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftExtraction>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDraftExtraction<TData = Awaited<ReturnType<typeof getDraftExtraction>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Text read out of one of the admin's own drafts (admins only)
+ */
+
+export function useGetDraftExtraction<TData = Awaited<ReturnType<typeof getDraftExtraction>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftExtraction>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDraftExtractionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecheckDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/drafts/${id}/recheck`
+}
+
+/**
+ * @summary Run the background check again on one of the admin's own drafts (admins only)
+ */
+export const recheckDraft = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Draft> => {
+
+  return customFetch<Draft>(getRecheckDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRecheckDraftMutationKey = () => ['recheckDraft'] as const;
+
+export const getRecheckDraftMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckDraft>>, TError,RecheckDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recheckDraft>>, TError,RecheckDraftMutationVariables, TContext> => {
+
+const mutationKey = getRecheckDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recheckDraft>>, RecheckDraftMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  recheckDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecheckDraftMutationResult = NonNullable<Awaited<ReturnType<typeof recheckDraft>>>
+
+    export type RecheckDraftMutationError = ErrorType<ErrorEnvelope>
+    export type RecheckDraftMutationVariables = {id: number}
+
+    /**
+ * @summary Run the background check again on one of the admin's own drafts (admins only)
+ */
+export const useRecheckDraft = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckDraft>>, TError,RecheckDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recheckDraft>>,
+        TError,
+        RecheckDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecheckDraftMutationOptions(options), queryClient);
     }
 
 export const getRecordEventUrl = () => {

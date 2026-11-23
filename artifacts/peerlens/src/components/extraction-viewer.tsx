@@ -1,0 +1,191 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getGetDraftExtractionQueryKey,
+  getListDraftsQueryKey,
+  useGetDraftExtraction,
+  useListDrafts,
+  useRecheckDraft,
+  type ExtractedBlock,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { StatusLabel } from "@/components/status-label";
+
+const KIND_LABEL: Record<string, string> = {
+  heading: "Section heading",
+  front_matter: "Title, authors, abstract",
+  header_footer: "Header or footer",
+  page_number: "Page number",
+  caption: "Figure or table caption",
+  small_print: "Footnote or small print",
+  table_or_equation: "Table or formula",
+  other: "Other (low score)",
+};
+
+function Blocks({ blocks, showKind }: { blocks: ExtractedBlock[]; showKind?: boolean }) {
+  return (
+    <ol className="divide-y divide-border border-y border-border">
+      {blocks.map((b, i) => (
+        <li key={i} className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            Page {b.page}
+            {showKind ? <span className="block normal-case tracking-normal">{KIND_LABEL[b.kind] ?? b.kind}</span> : null}
+            {b.kind === "body" || b.score > 0 ? <span className="block normal-case tracking-normal">score {b.score.toFixed(2)}</span> : null}
+          </span>
+          <span className="text-sm leading-relaxed break-words">{b.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Extraction({ draftId }: { draftId: number }) {
+  const q = useGetDraftExtraction(draftId, { query: { queryKey: getGetDraftExtractionQueryKey(draftId), retry: false } });
+  const [showLeftOut, setShowLeftOut] = useState(false);
+
+  if (q.isLoading) return <div className="mt-6 h-4 w-48 animate-pulse rounded-sm bg-muted" aria-busy="true" />;
+  if ((q.error as { status?: number } | null)?.status === 404) {
+    return (
+      <p className="mt-6 text-sm text-muted-foreground" data-testid="text-extraction-missing">
+        No extracted text for this draft. Either it has not been checked yet, the check failed, or the text was deleted after 24 hours.
+      </p>
+    );
+  }
+  if (q.isError || !q.data) {
+    return <p className="mt-6 text-sm text-destructive" role="alert">The extracted text could not be loaded.</p>;
+  }
+
+  const x = q.data;
+  const parsed = x.references.filter((r) => r.parseStatus === "parsed").length;
+  return (
+    <div className="mt-8 space-y-10" data-testid="panel-extraction">
+      <p className="text-sm text-muted-foreground" data-testid="text-extraction-summary">
+        {x.pageCount} pages. {x.body.length} body blocks kept, {x.leftOut.length} blocks left out, {x.references.length} references ({parsed} parsed,{" "}
+        {x.references.length - parsed} kept as raw text).
+      </p>
+      {!x.llmConfigured && (
+        <p className="max-w-prose border-l-2 border-destructive pl-4 text-sm" data-testid="text-llm-missing">
+          The LLM secrets (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL) are not set, so references are kept as raw text with only the DOI and arXiv id filled in.
+        </p>
+      )}
+
+      <section>
+        <h3 className="text-lg font-medium">References</h3>
+        <ol className="mt-3 divide-y divide-border border-y border-border">
+          {x.references.map((r) => (
+            <li key={r.index} className="grid gap-1 py-4 sm:grid-cols-[4rem_1fr] sm:gap-4" data-testid={"row-reference-" + r.index}>
+              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                {r.index}
+                <span className="block normal-case tracking-normal">p. {r.page}</span>
+              </span>
+              <div className="min-w-0 text-sm leading-relaxed">
+                {r.parseStatus === "parsed" ? (
+                  <>
+                    <p className="font-serif text-base text-foreground">{r.title}</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {r.authors.length ? r.authors.join("; ") : "No authors found"} · {r.year ?? "no year"} · {r.venue ?? "no venue"}
+                    </p>
+                  </>
+                ) : (
+                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-destructive">Kept as raw text</p>
+                )}
+                {(r.doi || r.arxivId) && (
+                  <p className="mt-1 font-mono text-xs break-all">
+                    {r.doi ? "DOI " + r.doi : ""}
+                    {r.doi && r.arxivId ? " · " : ""}
+                    {r.arxivId ? "arXiv " + r.arxivId : ""}
+                  </p>
+                )}
+                <p className="mt-2 break-words text-xs text-muted-foreground">{r.raw}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section>
+        <h3 className="text-lg font-medium">Body text</h3>
+        <div className="mt-3"><Blocks blocks={x.body} /></div>
+      </section>
+
+      <section>
+        <h3 className="text-lg font-medium">Left out of the body</h3>
+        <Button variant="outline" className="mt-3 rounded-sm" onClick={() => setShowLeftOut((v) => !v)} data-testid="button-toggle-left-out">
+          {showLeftOut ? "Hide" : "Show"} {x.leftOut.length} blocks
+        </Button>
+        {showLeftOut && <div className="mt-4"><Blocks blocks={x.leftOut} showKind /></div>}
+      </section>
+    </div>
+  );
+}
+
+// Lets an admin look at what was read out of their own drafts.
+export function ExtractionViewer() {
+  const queryClient = useQueryClient();
+  const drafts = useListDrafts({
+    query: {
+      queryKey: getListDraftsQueryKey(),
+      refetchInterval: (query) => (query.state.data?.some((d) => d.status === "checking") ? 4000 : false),
+    },
+  });
+  const [selected, setSelected] = useState<number | null>(null);
+  const recheck = useRecheckDraft({
+    mutation: {
+      onSuccess: (_, vars) => {
+        void queryClient.invalidateQueries({ queryKey: getListDraftsQueryKey() });
+        queryClient.removeQueries({ queryKey: getGetDraftExtractionQueryKey(vars.id) });
+      },
+    },
+  });
+  const current = drafts.data?.find((d) => d.id === selected);
+
+  return (
+    <section className="mt-14" data-testid="section-extraction">
+      <h2 className="text-xl font-medium">Extracted text</h2>
+      <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
+        What the check read out of your own drafts: the main body and the reference list. Drafts of other users are never shown here. This text is
+        deleted 24 hours after upload.
+      </p>
+
+      {drafts.isLoading ? (
+        <div className="mt-6 h-4 w-48 animate-pulse rounded-sm bg-muted" aria-busy="true" />
+      ) : !drafts.data || drafts.data.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground" data-testid="text-no-drafts">You have not uploaded a draft yet. Upload one on My drafts.</p>
+      ) : (
+        <ul className="mt-6 divide-y divide-border border-y border-border">
+          {drafts.data.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+              <span className="min-w-0 flex-1 truncate font-serif text-base">{d.filename}</span>
+              <StatusLabel status={d.status} />
+              <Button variant="outline" size="sm" className="rounded-sm" onClick={() => setSelected(d.id)} data-testid={"button-show-extraction-" + d.id}>
+                Show text
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-sm"
+                disabled={recheck.isPending || d.status === "checking" || !!d.fileDeletedAt}
+                onClick={() => recheck.mutate({ id: d.id })}
+                data-testid={"button-recheck-" + d.id}
+              >
+                Check again
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {recheck.isError && <p className="mt-3 text-sm text-destructive" role="alert">The check could not be started again.</p>}
+
+      {current && (
+        <div className="mt-10">
+          <h3 className="font-serif text-2xl">{current.filename}</h3>
+          {current.status === "checking" ? (
+            <p className="mt-4 text-sm text-muted-foreground" role="status">This draft is being checked. The text appears here when it finishes.</p>
+          ) : (
+            <Extraction key={current.id + current.status} draftId={current.id} />
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

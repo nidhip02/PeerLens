@@ -35,6 +35,19 @@ export async function checkStoredPdf(storageKey: string): Promise<StoredFileChec
   return { ok: true, sizeBytes };
 }
 
+// The file's contents, or null if it is no longer in storage.
+export async function downloadStoredFile(storageKey: string): Promise<Buffer | null> {
+  try {
+    const file = await storage.getObjectEntityFile(storageKey);
+    const [contents] = await file.download();
+    return contents;
+  } catch (error) {
+    if (error instanceof ObjectNotFoundError) return null;
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
 // Returns true if a file was deleted, false if it was already gone.
 export async function deleteStoredFile(storageKey: string): Promise<boolean> {
   try {

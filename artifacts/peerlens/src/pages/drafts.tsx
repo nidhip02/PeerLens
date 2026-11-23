@@ -15,7 +15,15 @@ export default function Drafts() {
   usePageTitle("My drafts");
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { hasConsented, isLoading: consentLoading } = useConsent();
-  const q = useListDrafts({ query: { enabled: isAuthenticated, queryKey: getListDraftsQueryKey() } });
+  const q = useListDrafts({
+    query: {
+      enabled: isAuthenticated,
+      queryKey: getListDraftsQueryKey(),
+      // While a draft is being checked, ask again every few seconds so the
+      // status changes on screen without a reload.
+      refetchInterval: (query) => (query.state.data?.some((d) => d.status === "checking" || d.status === "uploaded") ? 4000 : false),
+    },
+  });
 
   let body;
   if (authLoading) body = <AuthSkeleton />;

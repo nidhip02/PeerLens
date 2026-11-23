@@ -1,10 +1,11 @@
-import { index, integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 export const DRAFT_STATUSES = ["uploaded", "checking", "done", "failed"] as const;
 export type DraftStatus = (typeof DRAFT_STATUSES)[number];
 
-// One row per uploaded PDF. Draft text is never stored here.
+// One row per uploaded PDF. Draft text is never stored here: it goes in
+// draft_extractions below, which is emptied after 24 hours.
 export const draftsTable = pgTable(
   "drafts",
   {
@@ -25,6 +26,9 @@ export const draftsTable = pgTable(
     sizeBytes: integer("size_bytes"),
     // When the cleanup job deleted the file. Null while the file still exists.
     fileDeletedAt: timestamp("file_deleted_at", { withTimezone: true }),
+    // How many times the background check has started on this draft. Stops a
+    // draft that crashes the server from being retried forever.
+    checkAttempts: integer("check_attempts").notNull().default(0),
   },
   (table) => [
     index("drafts_user_id_idx").on(table.userId),
@@ -48,6 +52,24 @@ export const pendingUploadsTable = pgTable(
   },
   (table) => [index("pending_uploads_created_at_idx").on(table.createdAt)],
 );
+
+// Temporary home of everything read out of a draft's PDF: the body text and
+// the reference list. This is confidential draft text.
+//  - The hourly cleanup deletes the row once the draft is past delete_after.
+//  - Deleting the draft or the account deletes it too (cascade).
+// Anything that must outlive 24 hours belongs in the citations table instead.
+export const draftExtractionsTable = pgTable("draft_extractions", {
+  draftId: integer("draft_id")
+    .primaryKey()
+    .references(() => draftsTable.id, { onDelete: "cascade" }),
+  pageCount: integer("page_count").notNull(),
+  // Lists of { page, kind, score, text }.
+  body: jsonb("body").notNull(),
+  leftOut: jsonb("left_out").notNull(),
+  // List of parsed reference entries.
+  references: jsonb("references").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type InsertDraft = typeof draftsTable.$inferInsert;
 export type Draft = typeof draftsTable.$inferSelect;

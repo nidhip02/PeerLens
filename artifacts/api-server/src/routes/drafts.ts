@@ -10,6 +10,7 @@ import {
 import { db, draftsTable, eventsTable, pendingUploadsTable } from "@workspace/db";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { Router, type IRouter } from "express";
+import { enqueueDraftCheck } from "../lib/checkJob";
 import { requireConsent } from "../lib/consent";
 import { checkStoredPdf, createPrivateUpload, deleteStoredFile, MAX_PDF_BYTES } from "../lib/draftFiles";
 import { isSimilarDraftName } from "../lib/similarName";
@@ -167,8 +168,7 @@ router.post("/drafts", requireConsent, async (req, res) => {
       await tx.insert(eventsTable).values({ type: "reupload", userId, draftId: created.id, earlierDraftId: match.id });
     }
 
-    // Hand the draft to the citation check.
-    // TODO: the citation check itself is not built yet, so drafts stay at "checking".
+    // Hand the draft to the background check (started below, once saved).
     await tx.update(draftsTable).set({ status: "checking" }).where(eq(draftsTable.id, created.id));
 
     const [row] = await tx.select(draftColumns).from(draftsTable).where(eq(draftsTable.id, created.id));
@@ -179,6 +179,9 @@ router.post("/drafts", requireConsent, async (req, res) => {
     res.status(400).json({ error: UPLOAD_NOT_FINISHED });
     return;
   }
+
+  // Starts the check in the background. This does not wait for it.
+  enqueueDraftCheck(draft.id);
 
   res.status(201).json(GetDraftResponse.parse(draft));
 });

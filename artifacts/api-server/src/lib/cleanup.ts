@@ -1,5 +1,6 @@
-import { db, draftsTable, pendingUploadsTable } from "@workspace/db";
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { db, draftExtractionsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
+import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { CHECK_ERRORS } from "./checkJob";
 import { deleteStoredFile } from "./draftFiles";
 import { logger } from "./logger";
 
@@ -7,17 +8,19 @@ const HOUR = 60 * 60 * 1000;
 
 export interface CleanupResult {
   deletedDraftFiles: number;
+  deletedExtractedTexts: number;
   deletedUnfinishedUploads: number;
 }
 
-// Deletes the stored file of every draft past its delete_after time. The draft
-// row and its citation rows are kept so results stay visible.
+// Deletes the stored file and the extracted text of every draft past its
+// delete_after time. The draft row and its citation rows are kept so results
+// stay visible.
 //
-// When extracted draft text starts being stored anywhere, delete it here too.
+// If extracted draft text is ever stored anywhere else, delete it here too.
 //
 // Logging rule: only "deleted draft id X". Never a filename or any content.
 export async function runCleanup(): Promise<CleanupResult> {
-  const result: CleanupResult = { deletedDraftFiles: 0, deletedUnfinishedUploads: 0 };
+  const result: CleanupResult = { deletedDraftFiles: 0, deletedExtractedTexts: 0, deletedUnfinishedUploads: 0 };
   const now = new Date();
 
   const expired = await db
@@ -39,6 +42,27 @@ export async function runCleanup(): Promise<CleanupResult> {
       logger.error(`could not delete draft id ${draft.id}`);
     }
   }
+
+  // Extracted text (body and reference list) of drafts past their time. Done
+  // separately from the files so that one failing never blocks the other.
+  try {
+    const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
+    const deleted = await db
+      .delete(draftExtractionsTable)
+      .where(inArray(draftExtractionsTable.draftId, expiredIds))
+      .returning({ draftId: draftExtractionsTable.draftId });
+    result.deletedExtractedTexts = deleted.length;
+    for (const row of deleted) logger.info(`deleted extracted text of draft id ${row.draftId}`);
+  } catch {
+    logger.error("could not delete extracted text");
+  }
+
+  // A draft whose time ran out before its check finished cannot be checked.
+  await db
+    .update(draftsTable)
+    .set({ status: "failed", errorMessage: CHECK_ERRORS.fileGone })
+    .where(and(lt(draftsTable.deleteAfter, now), inArray(draftsTable.status, ["uploaded", "checking"])))
+    .catch(() => logger.error("could not close expired checks"));
 
   // Files that were sent to storage but never became a draft.
   const abandoned = await db

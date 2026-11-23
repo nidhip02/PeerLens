@@ -224,7 +224,66 @@ export const GetAdminStatusResponse = zod.object({
  */
 export const RunCleanupResponse = zod.object({
   "deletedDraftFiles": zod.int(),
+  "deletedExtractedTexts": zod.int(),
   "deletedUnfinishedUploads": zod.int()
+})
+
+
+/**
+ * For checking the extraction. Only works on drafts the admin uploaded themselves, never on another user's draft. Gone once the draft is 24 hours old.
+ * @summary Text read out of one of the admin's own drafts (admins only)
+ */
+export const GetDraftExtractionParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetDraftExtractionResponse = zod.object({
+  "draftId": zod.int(),
+  "pageCount": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "llmConfigured": zod.boolean().describe('Whether the LLM secrets are set on the server right now'),
+  "body": zod.array(zod.object({
+  "page": zod.int(),
+  "kind": zod.string().describe('body, heading, front_matter, header_footer, page_number, caption, small_print, table_or_equation or other'),
+  "score": zod.number().describe('0 to 1, how likely the block is body text'),
+  "text": zod.string()
+})),
+  "leftOut": zod.array(zod.object({
+  "page": zod.int(),
+  "kind": zod.string().describe('body, heading, front_matter, header_footer, page_number, caption, small_print, table_or_equation or other'),
+  "score": zod.number().describe('0 to 1, how likely the block is body text'),
+  "text": zod.string()
+})),
+  "references": zod.array(zod.object({
+  "index": zod.int(),
+  "page": zod.int(),
+  "raw": zod.string(),
+  "parseStatus": zod.enum(['parsed', 'raw']),
+  "title": zod.string().nullable(),
+  "authors": zod.array(zod.string()),
+  "year": zod.int().nullable(),
+  "venue": zod.string().nullable(),
+  "doi": zod.string().nullable(),
+  "arxivId": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Run the background check again on one of the admin's own drafts (admins only)
+ */
+export const RecheckDraftParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const RecheckDraftResponse = zod.object({
+  "id": zod.int(),
+  "filename": zod.string(),
+  "status": zod.enum(['uploaded', 'checking', 'done', 'failed']),
+  "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
+  "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
+  "errorMessage": zod.string().nullable(),
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
 })
 
 
