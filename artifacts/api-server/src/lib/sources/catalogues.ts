@@ -164,3 +164,119 @@ export async function doiIsRegistered(doi: string): Promise<boolean> {
   const answer = await politeGet("doi.org", `https://doi.org/api/handles/${encodeURIComponent(doi)}?type=URL`);
   return answer.status === 200 && parseJson(answer.body)?.responseCode === 1;
 }
+
+// ---------------------------------------------------------------------------
+// Trust signals: what Crossref and OpenAlex report about a work they know.
+
+export interface CrossrefNotice {
+  type: string;
+  label: string;
+  doi: string | null;
+  date: string | null;
+  // "publisher" or "retraction-watch".
+  source: string;
+}
+
+export interface CrossrefTrust {
+  type: string | null;
+  publisher: string | null;
+  // All container titles: a conference paper in a book series has two.
+  containers: string[];
+  // Notices that point to this DOI ("updated-by"). Crossref includes the
+  // Retraction Watch data here.
+  notices: CrossrefNotice[];
+}
+
+function crossrefTrust(item: any): CrossrefTrust {
+  const notices: CrossrefNotice[] = (Array.isArray(item["updated-by"]) ? item["updated-by"] : []).map((u: any) => {
+    const parts: number[] | undefined = u?.updated?.["date-parts"]?.[0];
+    const type = String(u?.type ?? "notice").toLowerCase();
+    return {
+      type,
+      label: typeof u?.label === "string" && u.label ? u.label : type.replace(/_/g, " "),
+      doi: typeof u?.DOI === "string" ? u.DOI.toLowerCase() : null,
+      date: parts?.[0] ? [parts[0], parts[1] ?? 1, parts[2] ?? 1].map((n, i) => String(n).padStart(i === 0 ? 4 : 2, "0")).join("-") : null,
+      source: typeof u?.source === "string" ? u.source : "publisher",
+    };
+  });
+  return {
+    type: typeof item.type === "string" ? item.type : null,
+    publisher: typeof item.publisher === "string" ? item.publisher : null,
+    containers: (item["container-title"] ?? []).filter((c: unknown): c is string => typeof c === "string" && !!c),
+    notices,
+  };
+}
+
+const CROSSREF_TRUST_FIELDS = "DOI,type,publisher,container-title,updated-by";
+
+// Several DOIs per request. A DOI missing from the result is one Crossref
+// does not know (null). Throws LookupFailedError when Crossref cannot be asked.
+export async function crossrefTrustByDois(dois: string[]): Promise<Map<string, CrossrefTrust | null>> {
+  const result = new Map<string, CrossrefTrust | null>();
+  const unique = [...new Set(dois.map((d) => d.toLowerCase()))];
+  // A comma separates filters, so a DOI with a comma is asked for by itself.
+  const single = unique.filter((d) => d.includes(","));
+  const batchable = unique.filter((d) => !d.includes(","));
+  for (let start = 0; start < batchable.length; start += 20) {
+    const chunk = batchable.slice(start, start + 20);
+    const params = new URLSearchParams({ filter: chunk.map((d) => "doi:" + d).join(","), rows: String(chunk.length), select: CROSSREF_TRUST_FIELDS, mailto: CONTACT_EMAIL });
+    const answer = await politeGet("crossref", `${CROSSREF}?${params}`);
+    if (answer.status !== 200) {
+      // Crossref refused the whole group (for example one odd DOI): ask one by one.
+      single.push(...chunk);
+      continue;
+    }
+    for (const doi of chunk) result.set(doi, null);
+    for (const item of (parseJson(answer.body)?.message?.items ?? []) as any[]) {
+      if (typeof item?.DOI === "string") result.set(item.DOI.toLowerCase(), crossrefTrust(item));
+    }
+  }
+  for (const doi of single) {
+    const answer = await politeGet("crossref", `${CROSSREF}/${encodeURIComponent(doi)}?mailto=${encodeURIComponent(CONTACT_EMAIL)}`);
+    const item = answer.status === 200 ? parseJson(answer.body)?.message : null;
+    result.set(doi, item ? crossrefTrust(item) : null);
+  }
+  return result;
+}
+
+export interface OpenAlexTrust {
+  openalexId: string;
+  isRetracted: boolean;
+  type: string | null;
+  citedByCount: number | null;
+  // Where OpenAlex says the work mainly lives.
+  sourceName: string | null;
+  sourceType: string | null;
+  sourceOrganisation: string | null;
+  // A journal or conference the work also appears in, when the main place is
+  // a repository such as arXiv.
+  publishedIn: { name: string | null; type: string; organisation: string | null } | null;
+}
+
+// One work, by OpenAlex id or DOI. Null: OpenAlex does not know it. Looking
+// up a single work does not use up the daily search allowance.
+export async function openAlexWork(id: { openalexId?: string | null; doi?: string | null }): Promise<OpenAlexTrust | null> {
+  const which = id.openalexId ? encodeURIComponent(id.openalexId) : id.doi ? "https://doi.org/" + encodeURIComponent(id.doi).replace(/%2F/gi, "/") : null;
+  if (!which) return null;
+  const params = new URLSearchParams({ select: "id,type,is_retracted,cited_by_count,primary_location,locations", mailto: CONTACT_EMAIL });
+  const key = process.env.OPENALEX_API_KEY?.trim();
+  if (key) params.set("api_key", key);
+  const answer = await politeGet("openalex", `https://api.openalex.org/works/${which}?${params}`);
+  if (answer.status !== 200) return null;
+  const w = parseJson(answer.body);
+  if (typeof w?.id !== "string") return null;
+  const main = w.primary_location?.source ?? null;
+  const published = (Array.isArray(w.locations) ? w.locations : [])
+    .map((l: any) => l?.source)
+    .find((s: any) => s && (s.type === "journal" || s.type === "conference"));
+  return {
+    openalexId: w.id.replace(/^https?:\/\/openalex\.org\//i, ""),
+    isRetracted: w.is_retracted === true,
+    type: typeof w.type === "string" ? w.type : null,
+    citedByCount: typeof w.cited_by_count === "number" ? w.cited_by_count : null,
+    sourceName: main?.display_name ?? null,
+    sourceType: main?.type ?? null,
+    sourceOrganisation: main?.host_organization_name ?? null,
+    publishedIn: published ? { name: published.display_name ?? null, type: published.type, organisation: published.host_organization_name ?? null } : null,
+  };
+}

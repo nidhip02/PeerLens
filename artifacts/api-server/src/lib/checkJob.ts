@@ -6,6 +6,7 @@ import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
 import { checkReferencesExist } from "./sources/existence";
+import { recordTrustSignals } from "./sources/trust";
 
 // The background check of a draft. It runs inside the server but outside any
 // web request, so uploading returns straight away and pages never wait for it.
@@ -101,6 +102,14 @@ async function checkDraft(draftId: number) {
       `${existence.failed} not looked up, ${existence.fromCache} from saved lookups`,
   );
 
+  // Step 4: trust signals of the found sources (retraction notices, kind of
+  // publication, publisher, citation count). Evidence only, no score.
+  const trust = await recordTrustSignals(references, existence.foundKeys);
+  logger.info(
+    `draft id ${draftId}: trust signals for ${trust.recorded} sources, ${trust.retracted} retracted, ${trust.hasNotice} with a correction or concern, ` +
+      `${trust.notChecked} not checked, ${trust.fromCache} from saved lookups`,
+  );
+
   // Step 2: find every in-text citation in the body and link it to its
   // reference. Citations that cannot be linked are skipped but counted.
   const search = findCitations(text.body, references);
@@ -148,6 +157,12 @@ async function checkDraft(draftId: number) {
             openalexId: reference.openalexId,
             referenceKind: reference.kind,
             existenceStatus: reference.existenceStatus,
+            retractionStatus: reference.trust?.retractionStatus ?? null,
+            retractionNotices: reference.trust?.retractionNotices ?? null,
+            sourceType: reference.trust?.sourceType ?? null,
+            publisher: reference.trust?.publisher ?? null,
+            sourceVenue: reference.trust?.venue ?? null,
+            citedByCount: reference.trust?.citedByCount ?? null,
           };
         }),
       );

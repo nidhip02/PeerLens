@@ -38,7 +38,7 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 3 of the check (text extraction, finding citations, checking that references exist) are built; citations are not labelled yet.
+- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 4 of the check (text extraction, finding citations, checking that references exist, trust signals of the sources) are built; citations are not labelled yet.
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 
@@ -75,7 +75,7 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Starts by itself after upload (`artifacts/api-server/src/lib/checkJob.ts`). It runs inside the API server, one draft at a time, outside any web request. Drafts left unfinished by a restart are picked up when the server starts; a draft is given up on after 3 attempts.
 - Status goes Checking → Done, or Failed with a message from `CHECK_ERRORS`. Messages must never contain draft text. Logs carry only the draft id and the kind of error.
 - One bad reference or citation must never fail the draft: keep it as raw text / "Couldn't check" and continue.
-- Steps 1, 2 and 3 exist so far. Step 1: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. Step 2 (`lib/extract/citations.ts`, pattern matching only, no LLM): split the body into sentences, find numbered and author-year citations, link each to a reference, and save one `citations` row per sentence + reference pair, at most 150 per draft in reading order. Citations that cannot be linked are skipped and counted in `drafts.citation_markers_missed`; the total found is in `drafts.citations_found`. "Done" does not yet mean citations were checked: rows have no label yet. Later steps go where the comment in `checkJob.ts` says.
+- Steps 1 to 4 exist so far (step 3: do references exist; step 4: trust signals; both described below). Step 1: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. Step 2 (`lib/extract/citations.ts`, pattern matching only, no LLM): split the body into sentences, find numbered and author-year citations, link each to a reference, and save one `citations` row per sentence + reference pair, at most 150 per draft in reading order. Citations that cannot be linked are skipped and counted in `drafts.citation_markers_missed`; the total found is in `drafts.citations_found`. "Done" does not yet mean citations were checked: rows have no label yet. Later steps go where the comment in `checkJob.ts` says.
 - LLM settings come from the secrets `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible, temperature 0). Without them references are kept as raw text and the draft still finishes. Only reference-list entries are sent to the LLM in this step, never body text.
 - Extracted text is stored only in the `draft_extractions` table. Cleanup deletes the row once the draft is past `delete_after`; deleting the account deletes it too. Do not store draft text anywhere else (not in events, not in logs).
 - Admins can view the extracted text of their own drafts on /admin, and run the check again. Admins cannot see other users' drafts; keep it that way.
@@ -94,3 +94,15 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - OpenAlex allows about 100 searches a day without a key. Optional secret `OPENALEX_API_KEY` is sent when set.
 - Results are stored on the references in `draft_extractions` (deleted at 24 hours) and on the `citations` rows. A reference that is not cited in the body therefore has no lasting record yet.
 - Add `--exists` to the extract command to run this check from the Shell.
+
+## Trust signals of found sources (step 4)
+- Code in `artifacts/api-server/src/lib/sources/trust.ts`. Runs after step 3, only for references with status `found`.
+- Show evidence, not a score (user's rule): every fact is shown with where it comes from, and facts are never added up or ranked. "None found" gets no reassuring colour or wording.
+- `retraction_status`: `retracted`, `has_notice` (shown as "Has correction/expression of concern"), `none_found`. Null means no catalogue that knows the work could be asked; never turn that into `none_found`. Evidence: Crossref's `updated-by` notices for the DOI (includes Retraction Watch) and OpenAlex's `is_retracted`. The notices themselves are saved (`retraction_notices`).
+- `source_type`: journal, conference, preprint, book, website, news, other, from the Crossref type, else the OpenAlex type; a reference matched by its arXiv id is always `preprint`. The basis is saved in `source_type_basis`. `website` and `news` are in the list but nothing produces them yet: the catalogues do not list such sources.
+- "journal" is shown as "Peer-reviewed journal" (user's wording), but the catalogues only say "journal article"; they do not confirm peer review.
+- Also saved: publisher, venue, `cited_by_count` (OpenAlex).
+- Cached on the `sources` row and asked again after 30 days, because papers are retracted later. Copied to the references in `draft_extractions` (with evidence) and to the `citations` rows.
+- Only DOIs and catalogue ids are sent in this step. OpenAlex is asked one work at a time, which does not use the daily search allowance.
+- To look up one source from the Shell: `pnpm --filter @workspace/api-server run lookup -- "10.1016/S0140-6736(20)31180-6" arXiv:1412.6980` (quote DOIs that contain brackets).
+- `test-papers/` holds small made-up PDFs for trying the app (see its README).

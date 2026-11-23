@@ -1,6 +1,6 @@
-import { index, integer, pgTable, real, serial, text } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, real, serial, text } from "drizzle-orm/pg-core";
 import { draftsTable } from "./drafts";
-import { EXISTENCE_STATUSES } from "./sources";
+import { EXISTENCE_STATUSES, RETRACTION_STATUSES, SOURCE_TYPES, type RetractionNotice } from "./sources";
 
 // The only labels a citation can ever have. There is deliberately no
 // "supported" label: when unsure, use "couldnt_check".
@@ -40,9 +40,15 @@ export const citationsTable = pgTable(
     // Whether the open catalogues know the cited work. Null when the lookup
     // itself did not work (for example a catalogue was unreachable).
     existenceStatus: text("existence_status", { enum: EXISTENCE_STATUSES }),
-    retractionStatus: text("retraction_status"),
-    sourceType: text("source_type"),
+    // Trust signals of the cited source, as reported by Crossref and
+    // OpenAlex. Evidence only: they are never combined into a score.
+    // Null retraction_status: notices could not be checked.
+    retractionStatus: text("retraction_status", { enum: RETRACTION_STATUSES }),
+    retractionNotices: jsonb("retraction_notices").$type<RetractionNotice[]>(),
+    sourceType: text("source_type", { enum: SOURCE_TYPES }),
     publisher: text("publisher"),
+    sourceVenue: text("source_venue"),
+    citedByCount: integer("cited_by_count"),
     passage: text("passage"),
     passageLocation: text("passage_location"),
     label: text("label", { enum: CITATION_LABELS }),

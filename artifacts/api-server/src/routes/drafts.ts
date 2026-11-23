@@ -101,6 +101,12 @@ router.get("/drafts/:id/citations", async (req, res) => {
       openalexId: citationsTable.openalexId,
       referenceKind: citationsTable.referenceKind,
       existenceStatus: citationsTable.existenceStatus,
+      retractionStatus: citationsTable.retractionStatus,
+      retractionNotices: citationsTable.retractionNotices,
+      sourceType: citationsTable.sourceType,
+      publisher: citationsTable.publisher,
+      sourceVenue: citationsTable.sourceVenue,
+      citedByCount: citationsTable.citedByCount,
       label: citationsTable.label,
     })
     .from(citationsTable)

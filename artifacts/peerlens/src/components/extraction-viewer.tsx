@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ExistenceStatus } from "@/components/existence-status";
+import { TrustSignals } from "@/components/trust-signals";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetDraftExtractionQueryKey,
@@ -77,6 +78,16 @@ function Citations({ draft }: { draft: Draft }) {
                   <span className="block">{c.referenceText}</span>
                 </p>
                 <ExistenceStatus status={c.existenceStatus} kind={c.referenceKind} />
+                {c.existenceStatus === "found" && (
+                  <TrustSignals
+                    retractionStatus={c.retractionStatus}
+                    notices={c.retractionNotices}
+                    sourceType={c.sourceType}
+                    publisher={c.publisher}
+                    venue={c.sourceVenue}
+                    citedByCount={c.citedByCount}
+                  />
+                )}
               </div>
             </li>
           ))}
@@ -121,7 +132,9 @@ function Extraction({ draftId }: { draftId: number }) {
         <h3 className="text-lg font-medium">References</h3>
         <p className="mt-2 text-sm text-muted-foreground" data-testid="text-existence-summary">
           {count("found")} found, {count("not_found")} not found ({x.references.filter((r) => r.existenceStatus === "not_found" && r.kind === "paper").length} of
-          them look like papers), {count("ambiguous")} ambiguous, {x.references.filter((r) => !r.existenceStatus).length} not looked up.
+          them look like papers), {count("ambiguous")} ambiguous, {x.references.filter((r) => !r.existenceStatus).length} not looked up. Of the found
+          sources, {x.references.filter((r) => r.trust?.retractionStatus === "retracted").length} retracted and{" "}
+          {x.references.filter((r) => r.trust?.retractionStatus === "has_notice").length} with a correction or expression of concern.
         </p>
         <ol className="mt-3 divide-y divide-border border-y border-border">
           {x.references.map((r) => (
@@ -147,6 +160,18 @@ function Extraction({ draftId }: { draftId: number }) {
                   </p>
                 )}
                 <ExistenceStatus status={r.existenceStatus} kind={r.kind} matchedTitle={r.matchedTitle} foundVia={r.foundVia} />
+                {r.trust && (
+                  <TrustSignals
+                    retractionStatus={r.trust.retractionStatus}
+                    notices={r.trust.retractionNotices}
+                    sourceType={r.trust.sourceType}
+                    sourceTypeBasis={r.trust.sourceTypeBasis}
+                    publisher={r.trust.publisher}
+                    venue={r.trust.venue}
+                    citedByCount={r.trust.citedByCount}
+                    checkedIn={r.trust.checkedIn}
+                  />
+                )}
                 <p className="mt-2 break-words text-xs text-muted-foreground">{r.raw}</p>
               </div>
             </li>

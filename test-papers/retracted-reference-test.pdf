@@ -1,0 +1,50 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+2 0 obj
+<< /Length 1950 >>
+stream
+BT /F1 17 Tf 72 740 Td (A Short Note on Evidence Quality in Cited Work) Tj ET
+BT /F1 11 Tf 72 711.05 Td (Test Author) Tj ET
+BT /F1 13 Tf 72 674.1999999999999 Td (1 Introduction) Tj ET
+BT /F1 10 Tf 72 652.65 Td (An early registry analysis reported harm from hydroxychloroquine in hospitalised patients) Tj ET
+BT /F1 10 Tf 72 639.15 Td ([1]. Adaptive optimisers are used to train most deep networks today [2]. Very deep) Tj ET
+BT /F1 10 Tf 72 625.65 Td (convolutional networks became trainable after residual connections were introduced for image) Tj ET
+BT /F1 10 Tf 72 612.15 Td (recognition [3]. Long short-term memory networks remain a strong baseline for many sequence) Tj ET
+BT /F1 10 Tf 72 598.65 Td (tasks [4]. In this note we look at how such sources are described by open catalogues.) Tj ET
+BT /F1 13 Tf 72 571.15 Td (References) Tj ET
+BT /F1 9 Tf 72 549.6 Td ([1] Mandeep R. Mehra, Sapan S. Desai, Frank Ruschitzka, and Amit N. Patel. Hydroxychloroquine or) Tj ET
+BT /F1 9 Tf 88 537.45 Td (chloroquine with or without a macrolide for treatment of COVID-19: a multinational registry) Tj ET
+BT /F1 9 Tf 88 525.3000000000001 Td (analysis. The Lancet, 2020. doi:10.1016/S0140-6736\(20\)31180-6) Tj ET
+BT /F1 9 Tf 72 510.1500000000001 Td ([2] Diederik Kingma and Jimmy Ba. Adam: A method for stochastic optimization. arXiv preprint) Tj ET
+BT /F1 9 Tf 88 498.0000000000001 Td (arXiv:1412.6980, 2014.) Tj ET
+BT /F1 9 Tf 72 482.85000000000014 Td ([3] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image) Tj ET
+BT /F1 9 Tf 88 470.70000000000016 Td (recognition. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition,) Tj ET
+BT /F1 9 Tf 88 458.5500000000002 Td (pages 770-778, 2016.) Tj ET
+BT /F1 9 Tf 72 443.4000000000002 Td ([4] Sepp Hochreiter and Jurgen Schmidhuber. Long short-term memory. Neural computation,) Tj ET
+BT /F1 9 Tf 88 431.2500000000002 Td (9\(8\):1735-1780, 1997.) Tj ET
+endstream
+endobj
+3 0 obj
+<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Contents 2 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+4 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000081 00000 n 
+0000002083 00000 n 
+0000002209 00000 n 
+0000002266 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+2315
+%%EOF

@@ -214,6 +214,19 @@ export const ListDraftCitationsResponseItem = zod.object({
   "openalexId": zod.string().nullable(),
   "referenceKind": zod.union([zod.literal('paper'),zod.literal('other'),zod.literal(null)]).nullable().describe('paper when the reference is formatted like a journal or conference paper; other for books, websites, software'),
   "existenceStatus": zod.union([zod.literal('found'),zod.literal('not_found'),zod.literal('ambiguous'),zod.literal(null)]).nullable().describe('Whether the open catalogues know the cited work. Null when it could not be looked up.'),
+  "retractionStatus": zod.union([zod.literal('retracted'),zod.literal('has_notice'),zod.literal('none_found'),zod.literal(null)]).nullable().describe('retracted, has_notice (a correction or expression of concern) or none_found. Null when no catalogue could be asked.'),
+  "retractionNotices": zod.array(zod.object({
+  "kind": zod.string().describe('Crossref\'s notice type (retraction, correction, erratum, expression_of_concern ...) or is_retracted for OpenAlex\'s flag'),
+  "label": zod.string(),
+  "noticeDoi": zod.string().nullable(),
+  "date": zod.string().nullable().describe('YYYY-MM-DD'),
+  "reportedBy": zod.string().describe('publisher, retraction-watch or openalex'),
+  "catalogue": zod.enum(['crossref', 'openalex'])
+})).nullable(),
+  "sourceType": zod.union([zod.literal('journal'),zod.literal('conference'),zod.literal('preprint'),zod.literal('book'),zod.literal('website'),zod.literal('news'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "publisher": zod.string().nullable(),
+  "sourceVenue": zod.string().nullable(),
+  "citedByCount": zod.int().nullable().describe('From OpenAlex'),
   "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable()
 })
 export const ListDraftCitationsResponse = zod.array(ListDraftCitationsResponseItem)
@@ -304,7 +317,24 @@ export const GetDraftExtractionResponse = zod.object({
   "kind": zod.enum(['paper', 'other']).optional(),
   "existenceStatus": zod.union([zod.literal('found'),zod.literal('not_found'),zod.literal('ambiguous'),zod.literal(null)]).nullish(),
   "matchedTitle": zod.string().nullish().describe('The title the catalogue has for the matched work'),
-  "foundVia": zod.string().nullish().describe('crossref, arxiv, openalex or doi.org')
+  "foundVia": zod.string().nullish().describe('crossref, arxiv, openalex or doi.org'),
+  "trust": zod.union([zod.object({
+  "retractionStatus": zod.union([zod.literal('retracted'),zod.literal('has_notice'),zod.literal('none_found'),zod.literal(null)]).nullable().describe('retracted, has_notice (a correction or expression of concern) or none_found. Null when no catalogue could be asked.'),
+  "retractionNotices": zod.array(zod.object({
+  "kind": zod.string().describe('Crossref\'s notice type (retraction, correction, erratum, expression_of_concern ...) or is_retracted for OpenAlex\'s flag'),
+  "label": zod.string(),
+  "noticeDoi": zod.string().nullable(),
+  "date": zod.string().nullable().describe('YYYY-MM-DD'),
+  "reportedBy": zod.string().describe('publisher, retraction-watch or openalex'),
+  "catalogue": zod.enum(['crossref', 'openalex'])
+})),
+  "checkedIn": zod.array(zod.string()).describe('Catalogues that answered (crossref, openalex)'),
+  "sourceType": zod.union([zod.literal('journal'),zod.literal('conference'),zod.literal('preprint'),zod.literal('book'),zod.literal('website'),zod.literal('news'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "sourceTypeBasis": zod.string().nullable(),
+  "publisher": zod.string().nullable(),
+  "venue": zod.string().nullable(),
+  "citedByCount": zod.int().nullable()
+}).describe('What Crossref and OpenAlex report about a found source. Evidence only, never a score.'),zod.null()]).optional()
 }))
 })
 

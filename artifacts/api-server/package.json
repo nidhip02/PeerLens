@@ -8,7 +8,8 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "extract": "tsx ./src/scripts/extractPdf.ts"
+    "extract": "tsx ./src/scripts/extractPdf.ts",
+    "lookup": "tsx ./src/scripts/lookupSource.ts"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.22.0",

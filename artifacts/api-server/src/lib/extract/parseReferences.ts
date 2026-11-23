@@ -1,7 +1,22 @@
+import type { RetractionNotice, RetractionStatus, SourceType } from "@workspace/db";
 import { z } from "zod";
 import { askForJson, llmConfigured } from "../llm";
 import { findArxivId, findDoi } from "./identifiers";
 import type { ReferenceEntry } from "./layout";
+
+export interface TrustSignals {
+  // Null: no catalogue could be asked about retraction or correction notices.
+  retractionStatus: RetractionStatus | null;
+  retractionNotices: RetractionNotice[];
+  // Catalogues that answered: crossref, openalex.
+  checkedIn: string[];
+  sourceType: SourceType | null;
+  // What the type was decided from.
+  sourceTypeBasis: string | null;
+  publisher: string | null;
+  venue: string | null;
+  citedByCount: number | null;
+}
 
 export interface ParsedReference {
   // Position in the reference list, starting at 1.
@@ -28,6 +43,9 @@ export interface ParsedReference {
   // The title the catalogue has for the work it matched, and which catalogue.
   matchedTitle: string | null;
   foundVia: string | null;
+  // Trust signals of the found source (lib/sources/trust.ts). Missing when
+  // the reference was not found.
+  trust?: TrustSignals | null;
 }
 
 const BATCH_SIZE = 8;

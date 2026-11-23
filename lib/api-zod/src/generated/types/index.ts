@@ -38,3 +38,8 @@ export * from './parsedReference';
 export * from './parsedReferenceExistenceStatus';
 export * from './parsedReferenceKind';
 export * from './parsedReferenceParseStatus';
+export * from './retractionNotice';
+export * from './retractionNoticeCatalogue';
+export * from './retractionStatus';
+export * from './sourceType';
+export * from './trustSignals';

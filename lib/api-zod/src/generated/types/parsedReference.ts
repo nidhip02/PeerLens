@@ -8,6 +8,7 @@
 import type { ParsedReferenceExistenceStatus } from './parsedReferenceExistenceStatus';
 import type { ParsedReferenceKind } from './parsedReferenceKind';
 import type { ParsedReferenceParseStatus } from './parsedReferenceParseStatus';
+import type { TrustSignals } from './trustSignals';
 
 export interface ParsedReference {
   index: number;
@@ -40,4 +41,5 @@ export interface ParsedReference {
      * @nullable
      */
   foundVia?: string | null;
+  trust?: TrustSignals | null;
 }

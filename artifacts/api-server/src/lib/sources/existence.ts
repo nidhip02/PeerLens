@@ -35,6 +35,9 @@ export interface ExistenceSummary {
   failed: number;
   // Answers taken from the sources table instead of asking a catalogue.
   fromCache: number;
+  // For each found reference (by its index): the lookup key of the sources
+  // row it was matched to.
+  foundKeys: Map<number, string>;
 }
 
 const fingerprint = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 40);
@@ -150,7 +153,7 @@ async function searchByTitle(reference: ParsedReference, entryText: string): Pro
 // Checks every reference and writes the result onto it. Never throws for a
 // single reference: one that cannot be looked up is left without a status.
 export async function checkReferencesExist(references: ParsedReference[]): Promise<ExistenceSummary> {
-  const summary: ExistenceSummary = { found: 0, notFound: 0, ambiguous: 0, failed: 0, fromCache: 0 };
+  const summary: ExistenceSummary = { found: 0, notFound: 0, ambiguous: 0, failed: 0, fromCache: 0, foundKeys: new Map() };
   for (const r of references) r.kind = referenceKind(r.raw, r.venue, !!(r.doi || r.arxivId));
 
   // What we already know.
@@ -218,7 +221,8 @@ export async function checkReferencesExist(references: ParsedReference[]): Promi
         return null;
       }
     };
-    const accept = (record: CatalogueRecord) => {
+    const accept = (record: CatalogueRecord, key: string) => {
+      summary.foundKeys.set(reference.index, key);
       reference.existenceStatus = "found";
       reference.doi ??= record.doi;
       reference.arxivId ??= record.arxivId;
@@ -251,13 +255,13 @@ export async function checkReferencesExist(references: ParsedReference[]): Promi
       for (const [key, ask] of byId) {
         const record = await attempt(key, ask);
         if (!record) continue;
-        if (idTitleFits(reference, entryText, record)) return accept(record);
+        if (idTitleFits(reference, entryText, record)) return accept(record, key);
         // The id exists but belongs to a work with another title.
         ambiguous ??= record;
       }
 
       const record = await attempt(titleKey(reference), () => searchByTitle(reference, entryText));
-      if (record) return accept(record);
+      if (record) return accept(record, titleKey(reference));
 
       if (ambiguous) {
         reference.existenceStatus = "ambiguous";

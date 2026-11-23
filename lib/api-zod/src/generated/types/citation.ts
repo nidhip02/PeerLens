@@ -8,6 +8,9 @@
 import type { CitationExistenceStatus } from './citationExistenceStatus';
 import type { CitationLabel } from './citationLabel';
 import type { CitationReferenceKind } from './citationReferenceKind';
+import type { RetractionNotice } from './retractionNotice';
+import type { RetractionStatus } from './retractionStatus';
+import type { SourceType } from './sourceType';
 
 export interface Citation {
   id: number;
@@ -45,6 +48,19 @@ export interface Citation {
      * @nullable
      */
   existenceStatus: CitationExistenceStatus;
+  retractionStatus: RetractionStatus | null;
+  /** @nullable */
+  retractionNotices: RetractionNotice[] | null;
+  sourceType: SourceType | null;
+  /** @nullable */
+  publisher: string | null;
+  /** @nullable */
+  sourceVenue: string | null;
+  /**
+     * From OpenAlex
+     * @nullable
+     */
+  citedByCount: number | null;
   /** @nullable */
   label: CitationLabel;
 }

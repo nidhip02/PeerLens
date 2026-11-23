@@ -1,0 +1,64 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+2 0 obj
+<< /Length 3526 >>
+stream
+BT /F1 17 Tf 72 740 Td (A Short Study of Attention and Residual Networks) Tj ET
+BT /F1 11 Tf 72 711.05 Td (Test Author) Tj ET
+BT /F1 13 Tf 72 674.1999999999999 Td (1 Introduction) Tj ET
+BT /F1 10 Tf 72 652.65 Td (Sequence models changed quickly once attention replaced recurrence in machine translation) Tj ET
+BT /F1 10 Tf 72 639.15 Td ([1]. The Transformer architecture relies entirely on attention and removes recurrent) Tj ET
+BT /F1 10 Tf 72 625.65 Td (connections from the model. Very deep convolutional networks became trainable after residual) Tj ET
+BT /F1 10 Tf 72 612.15 Td (connections were introduced for image recognition [2]. In this short study we revisit both) Tj ET
+BT /F1 10 Tf 72 598.65 Td (ideas and compare how they behave when the depth of the network grows.) Tj ET
+BT /F1 10 Tf 72 579.15 Td (Some recent work claims that folding gradients recursively makes sparse attention stable in) Tj ET
+BT /F1 10 Tf 72 565.65 Td (hyperbolic space [3]. We could not reproduce this claim in our own experiments. Long short-) Tj ET
+BT /F1 10 Tf 72 552.15 Td (term memory networks remain a strong baseline for many sequence tasks [4]. Adaptive) Tj ET
+BT /F1 10 Tf 72 538.65 Td (optimisers are used to train all of the models in this study [5]. Our experiments use the) Tj ET
+BT /F1 10 Tf 72 525.15 Td (same training budget for every model so that the comparison is fair.) Tj ET
+BT /F1 13 Tf 72 497.65 Td (2 Method) Tj ET
+BT /F1 10 Tf 72 476.09999999999997 Td (We train each model for one hundred thousand steps with a batch size of sixty four. Residual) Tj ET
+BT /F1 10 Tf 72 462.59999999999997 Td (blocks follow the original design [2] and the attention layers follow the standard) Tj ET
+BT /F1 10 Tf 72 449.09999999999997 Td (formulation [1, 5]. The learning rate is warmed up over the first four thousand steps and) Tj ET
+BT /F1 10 Tf 72 435.59999999999997 Td (then decays with the inverse square root of the step number. We repeat every run three times) Tj ET
+BT /F1 10 Tf 72 422.09999999999997 Td (and report the mean.) Tj ET
+BT /F1 13 Tf 72 394.59999999999997 Td (References) Tj ET
+BT /F1 9 Tf 72 373.04999999999995 Td ([1] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez,) Tj ET
+BT /F1 9 Tf 88 360.9 Td (Lukasz Kaiser, and Illia Polosukhin. Attention is all you need. In Advances in Neural) Tj ET
+BT /F1 9 Tf 88 348.75 Td (Information Processing Systems, pages 5998-6008, 2017.) Tj ET
+BT /F1 9 Tf 72 333.6 Td ([2] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image) Tj ET
+BT /F1 9 Tf 88 321.45000000000005 Td (recognition. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition,) Tj ET
+BT /F1 9 Tf 88 309.30000000000007 Td (pages 770-778, 2016.) Tj ET
+BT /F1 9 Tf 72 294.1500000000001 Td ([3] Marta Kowalczyk, Dev Raman, and Hui Zhong. Recursive gradient folding for sparse attention) Tj ET
+BT /F1 9 Tf 88 282.0000000000001 Td (in hyperbolic transformers. In Proceedings of the 38th International Conference on Machine) Tj ET
+BT /F1 9 Tf 88 269.85000000000014 Td (Learning, pages 4412-4423, 2021.) Tj ET
+BT /F1 9 Tf 72 254.70000000000016 Td ([4] Sepp Hochreiter and Jurgen Schmidhuber. Long short-term memory. Neural computation,) Tj ET
+BT /F1 9 Tf 88 242.55000000000015 Td (9\(8\):1735-1780, 1997.) Tj ET
+BT /F1 9 Tf 72 227.40000000000015 Td ([5] Diederik Kingma and Jimmy Ba. Adam: A method for stochastic optimization. arXiv preprint) Tj ET
+BT /F1 9 Tf 88 215.25000000000014 Td (arXiv:1412.6980, 2014.) Tj ET
+endstream
+endobj
+3 0 obj
+<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Contents 2 0 R /Resources << /Font << /F1 1 0 R >> >> >>
+endobj
+4 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000081 00000 n 
+0000003659 00000 n 
+0000003785 00000 n 
+0000003842 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+3891
+%%EOF

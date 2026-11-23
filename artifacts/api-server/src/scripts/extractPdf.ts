@@ -82,12 +82,23 @@ if (args.includes("--exists")) {
   }
   const started = Date.now();
   const summary = await checkReferencesExist(references);
+  const { recordTrustSignals } = await import("../lib/sources/trust");
+  const trustSummary = await recordTrustSignals(references, summary.foundKeys);
   console.log("\n=== DO THE REFERENCES EXIST? ===");
   const label = { found: "Found", not_found: "NOT FOUND", ambiguous: "Ambiguous" } as const;
   for (const r of references) {
     const status = r.existenceStatus ? label[r.existenceStatus] : "lookup failed";
     const how = r.foundVia ? ` via ${r.foundVia}` : "";
     console.log(`${r.index}. ${status}${how} (${r.kind}) ${short(r.raw, 150)}`);
+    if (r.trust) {
+      const t = r.trust;
+      const retraction = { retracted: "RETRACTED", has_notice: "Has correction/expression of concern", none_found: "None found" } as const;
+      console.log(
+        `     retraction: ${t.retractionStatus ? retraction[t.retractionStatus] : "not checked"} (asked: ${t.checkedIn.join(", ") || "nobody"})` +
+          `  type: ${t.sourceType ?? "-"} [${t.sourceTypeBasis ?? "-"}]  venue: ${short(t.venue ?? "-", 60)}  publisher: ${t.publisher ?? "-"}  cited by: ${t.citedByCount ?? "-"}`,
+      );
+      for (const n of t.retractionNotices) console.log(`       notice: ${n.label}, ${n.date ?? "no date"}, reported by ${n.reportedBy} (${n.catalogue})${n.noticeDoi ? ", doi " + n.noticeDoi : ""}`);
+    }
     if (r.existenceStatus === "ambiguous" && r.matchedTitle) console.log(`     closest: ${short(r.matchedTitle, 150)}`);
     if (args.includes("--all") && r.existenceStatus === "found") console.log(`     matched: ${short(r.matchedTitle ?? "(no title given)", 120)}  doi: ${r.doi ?? "-"}  arxiv: ${r.arxivId ?? "-"}  openalex: ${r.openalexId ?? "-"}`);
   }
@@ -95,5 +106,6 @@ if (args.includes("--exists")) {
     `\n${summary.found} found, ${summary.notFound} not found, ${summary.ambiguous} ambiguous, ${summary.failed} could not be looked up. ` +
       `${summary.fromCache} answered from the saved lookups. Took ${Math.round((Date.now() - started) / 1000)} s.`,
   );
+  console.log(`Trust signals: ${trustSummary.recorded} sources, ${trustSummary.retracted} retracted, ${trustSummary.hasNotice} with a correction or concern, ${trustSummary.notChecked} not checked.`);
   process.exit(0);
 }

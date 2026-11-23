@@ -620,7 +620,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, label]
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, label]
       properties:
         id:
           type: integer
@@ -652,9 +652,77 @@ components:
           type: ["string", "null"]
           enum: [found, not_found, ambiguous, null]
           description: Whether the open catalogues know the cited work. Null when it could not be looked up.
+        retractionStatus:
+          $ref: "#/components/schemas/RetractionStatus"
+        retractionNotices:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/RetractionNotice"
+        sourceType:
+          $ref: "#/components/schemas/SourceType"
+        publisher:
+          type: ["string", "null"]
+        sourceVenue:
+          type: ["string", "null"]
+        citedByCount:
+          type: ["integer", "null"]
+          description: From OpenAlex
         label:
           type: ["string", "null"]
           enum: [exact_passage, citation_not_supported, couldnt_check, null]
+    RetractionStatus:
+      type: ["string", "null"]
+      enum: [retracted, has_notice, none_found, null]
+      description: retracted, has_notice (a correction or expression of concern) or none_found. Null when no catalogue could be asked.
+    SourceType:
+      type: ["string", "null"]
+      enum: [journal, conference, preprint, book, website, news, other, null]
+    RetractionNotice:
+      type: object
+      required: [kind, label, noticeDoi, date, reportedBy, catalogue]
+      properties:
+        kind:
+          type: string
+          description: Crossref's notice type (retraction, correction, erratum, expression_of_concern ...) or is_retracted for OpenAlex's flag
+        label:
+          type: string
+        noticeDoi:
+          type: ["string", "null"]
+        date:
+          type: ["string", "null"]
+          description: YYYY-MM-DD
+        reportedBy:
+          type: string
+          description: publisher, retraction-watch or openalex
+        catalogue:
+          type: string
+          enum: [crossref, openalex]
+    TrustSignals:
+      type: object
+      description: What Crossref and OpenAlex report about a found source. Evidence only, never a score.
+      required: [retractionStatus, retractionNotices, checkedIn, sourceType, sourceTypeBasis, publisher, venue, citedByCount]
+      properties:
+        retractionStatus:
+          $ref: "#/components/schemas/RetractionStatus"
+        retractionNotices:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetractionNotice"
+        checkedIn:
+          type: array
+          items:
+            type: string
+          description: Catalogues that answered (crossref, openalex)
+        sourceType:
+          $ref: "#/components/schemas/SourceType"
+        sourceTypeBasis:
+          type: ["string", "null"]
+        publisher:
+          type: ["string", "null"]
+        venue:
+          type: ["string", "null"]
+        citedByCount:
+          type: ["integer", "null"]
     DraftUploadRequest:
       type: object
       required: [filename, sizeBytes, contentType]
@@ -749,6 +817,10 @@ components:
         foundVia:
           type: ["string", "null"]
           description: crossref, arxiv, openalex or doi.org
+        trust:
+          oneOf:
+            - $ref: "#/components/schemas/TrustSignals"
+            - type: "null"
     DraftExtraction:
       type: object
       required: [draftId, pageCount, createdAt, llmConfigured, body, leftOut, references]

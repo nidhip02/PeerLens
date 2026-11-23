@@ -126,6 +126,59 @@ export const CitationLabel = {
   couldnt_check: 'couldnt_check',
 } as const;
 
+/**
+ * retracted, has_notice (a correction or expression of concern) or none_found. Null when no catalogue could be asked.
+ * @nullable
+ */
+export type RetractionStatus = typeof RetractionStatus[keyof typeof RetractionStatus] | null;
+
+
+export const RetractionStatus = {
+  retracted: 'retracted',
+  has_notice: 'has_notice',
+  none_found: 'none_found',
+} as const;
+
+export type RetractionNoticeCatalogue = typeof RetractionNoticeCatalogue[keyof typeof RetractionNoticeCatalogue];
+
+
+export const RetractionNoticeCatalogue = {
+  crossref: 'crossref',
+  openalex: 'openalex',
+} as const;
+
+export interface RetractionNotice {
+  /** Crossref's notice type (retraction, correction, erratum, expression_of_concern ...) or is_retracted for OpenAlex's flag */
+  kind: string;
+  label: string;
+  /** @nullable */
+  noticeDoi: string | null;
+  /**
+     * YYYY-MM-DD
+     * @nullable
+     */
+  date: string | null;
+  /** publisher, retraction-watch or openalex */
+  reportedBy: string;
+  catalogue: RetractionNoticeCatalogue;
+}
+
+/**
+ * @nullable
+ */
+export type SourceType = typeof SourceType[keyof typeof SourceType] | null;
+
+
+export const SourceType = {
+  journal: 'journal',
+  conference: 'conference',
+  preprint: 'preprint',
+  book: 'book',
+  website: 'website',
+  news: 'news',
+  other: 'other',
+} as const;
+
 export interface Citation {
   id: number;
   /** @nullable */
@@ -162,8 +215,40 @@ export interface Citation {
      * @nullable
      */
   existenceStatus: CitationExistenceStatus;
+  retractionStatus: RetractionStatus | null;
+  /** @nullable */
+  retractionNotices: RetractionNotice[] | null;
+  sourceType: SourceType | null;
+  /** @nullable */
+  publisher: string | null;
+  /** @nullable */
+  sourceVenue: string | null;
+  /**
+     * From OpenAlex
+     * @nullable
+     */
+  citedByCount: number | null;
   /** @nullable */
   label: CitationLabel;
+}
+
+/**
+ * What Crossref and OpenAlex report about a found source. Evidence only, never a score.
+ */
+export interface TrustSignals {
+  retractionStatus: RetractionStatus | null;
+  retractionNotices: RetractionNotice[];
+  /** Catalogues that answered (crossref, openalex) */
+  checkedIn: string[];
+  sourceType: SourceType | null;
+  /** @nullable */
+  sourceTypeBasis: string | null;
+  /** @nullable */
+  publisher: string | null;
+  /** @nullable */
+  venue: string | null;
+  /** @nullable */
+  citedByCount: number | null;
 }
 
 export interface DraftUploadRequest {
@@ -262,6 +347,7 @@ export interface ParsedReference {
      * @nullable
      */
   foundVia?: string | null;
+  trust?: TrustSignals | null;
 }
 
 export interface DraftExtraction {
