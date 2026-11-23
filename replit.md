@@ -55,3 +55,9 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+## Consent and account deletion
+- A signed-in user must agree to the consent screen before uploading. The date is saved in `users.consented_at`.
+- Every server route that accepts a draft (upload, re-upload) must use `requireConsent` from `artifacts/api-server/src/lib/consent.ts`. Pages that submit a draft are wrapped in `ConsentGate`.
+- "Delete my account and all my data" removes the user row, drafts, citations, feedback and sessions. Usage events are kept as anonymous counts. When file storage is added, account deletion must also delete the stored files.
+- The consent screen's contact email is set in `artifacts/peerlens/src/lib/contact.ts`.

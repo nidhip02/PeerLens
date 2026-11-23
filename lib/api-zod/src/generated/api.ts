@@ -140,6 +140,32 @@ export const GetDraftResponse = zod.object({
 
 
 /**
+ * @summary Whether the signed-in user has agreed to the consent screen
+ */
+export const GetConsentResponse = zod.object({
+  "consentedAt": zod.coerce.date().nullable().describe('When the user agreed. Null until they agree.')
+})
+
+
+/**
+ * @summary Record that the signed-in user agreed to the consent screen
+ */
+export const GiveConsentBody = zod.object({
+  "agreed": zod.literal(true)
+})
+
+export const GiveConsentResponse = zod.object({
+  "consentedAt": zod.coerce.date().nullable().describe('When the user agreed. Null until they agree.')
+})
+
+
+/**
+ * @summary Delete the signed-in user's account, drafts, citations and feedback
+ */
+export const DeleteAccountResponse = zod.void()
+
+
+/**
  * The server decides this from the ADMIN_EMAILS secret. Signed-out visitors are never admins.
  * @summary Whether the current visitor is an admin
  */

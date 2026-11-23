@@ -69,6 +69,19 @@ export interface Draft {
   errorMessage: string | null;
 }
 
+export interface ConsentStatus {
+  /**
+     * When the user agreed. Null until they agree.
+     * @nullable
+     */
+  consentedAt: string | null;
+}
+
+export const ConsentInputValue = {
+  agreed: true,
+} as const;
+export type ConsentInput = typeof ConsentInputValue;
+
 export interface AdminStatus {
   isAdmin: boolean;
 }

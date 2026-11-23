@@ -14,6 +14,8 @@ tags:
     description: Browser and mobile authentication endpoints.
   - name: drafts
     description: Uploaded drafts belonging to the signed-in user
+  - name: account
+    description: The signed-in user's consent and account deletion
   - name: admin
     description: Admin-only operations
   - name: events
@@ -204,6 +206,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /me/consent:
+    get:
+      operationId: getConsent
+      tags: [account]
+      summary: Whether the signed-in user has agreed to the consent screen
+      responses:
+        "200":
+          description: Consent status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentStatus"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      operationId: giveConsent
+      tags: [account]
+      summary: Record that the signed-in user agreed to the consent screen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentInput"
+      responses:
+        "200":
+          description: Consent status after agreeing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentStatus"
+        "400":
+          description: The box was not ticked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /me:
+    delete:
+      operationId: deleteAccount
+      tags: [account]
+      summary: Delete the signed-in user's account, drafts, citations and feedback
+      responses:
+        "204":
+          description: Account and all its data deleted
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/status:
     get:
       operationId: getAdminStatus
@@ -333,6 +396,21 @@ components:
           description: When the file and extracted text are deleted (24 hours after upload)
         errorMessage:
           type: ["string", "null"]
+    ConsentStatus:
+      type: object
+      required: [consentedAt]
+      properties:
+        consentedAt:
+          type: ["string", "null"]
+          format: date-time
+          description: When the user agreed. Null until they agree.
+    ConsentInput:
+      type: object
+      required: [agreed]
+      properties:
+        agreed:
+          type: boolean
+          const: true
     AdminStatus:
       type: object
       required: [isAdmin]

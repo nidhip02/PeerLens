@@ -4,11 +4,21 @@ import { useRecordEvent } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/button";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { useConsent } from "@/hooks/use-consent";
 
 export default function Home() {
   usePageTitle("");
   const { isAuthenticated, isLoading, login } = useAuth();
   const [, setLocation] = useLocation();
+
+  // Log in returns people to this page. If they have not agreed to the consent
+  // screen yet, take them straight to it.
+  const { hasConsented, isLoading: consentLoading, isError: consentError } = useConsent();
+  useEffect(() => {
+    if (isAuthenticated && !consentLoading && !consentError && !hasConsented) {
+      setLocation("/upload", { replace: true });
+    }
+  }, [isAuthenticated, consentLoading, consentError, hasConsented, setLocation]);
 
   // Count one visit each time the home page loads. Nothing else is sent.
   const { mutate: recordEvent } = useRecordEvent();
@@ -32,7 +42,7 @@ export default function Home() {
           size="lg"
           className="mt-10 rounded-sm px-7"
           disabled={isLoading}
-          onClick={() => (isAuthenticated ? setLocation("/drafts") : login())}
+          onClick={() => (isAuthenticated ? setLocation(hasConsented ? "/drafts" : "/upload") : login())}
           data-testid="button-check-draft"
         >
           Check my draft

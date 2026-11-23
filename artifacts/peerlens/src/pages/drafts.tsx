@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/page-shell";
 import { LoginPrompt, AuthSkeleton } from "@/components/login-prompt";
 import { StatusLabel } from "@/components/status-label";
+import { DeleteAccount } from "@/components/delete-account";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { usePageTitle } from "@/hooks/use-page-title";
 
@@ -41,7 +42,7 @@ export default function Drafts() {
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">No drafts yet</p>
         <h2 className="mt-3 text-2xl font-medium">Nothing has been uploaded.</h2>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Uploading drafts is not available yet. When it is, each draft you submit will be listed here with its status. Files are deleted 24 hours after upload.
+          Each draft you submit will be listed here with its status. Files are deleted within 24 hours of upload.
         </p>
       </div>
     );
@@ -73,5 +74,17 @@ export default function Drafts() {
     );
   }
 
-  return <PageShell kicker="Dashboard" title="My drafts">{body}</PageShell>;
+  return (
+    <PageShell kicker="Dashboard" title="My drafts">
+      {isAuthenticated && (
+        <div className="mb-8">
+          <Button asChild className="rounded-sm">
+            <Link href="/upload" data-testid="link-upload">Upload a draft</Link>
+          </Button>
+        </div>
+      )}
+      {body}
+      {isAuthenticated && <DeleteAccount />}
+    </PageShell>
+  );
 }

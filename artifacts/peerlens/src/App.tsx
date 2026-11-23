@@ -8,6 +8,7 @@ import Home from '@/pages/home';
 import Drafts from '@/pages/drafts';
 import DraftDetail from '@/pages/draft-detail';
 import Admin from '@/pages/admin';
+import Upload from '@/pages/upload';
 import { SiteHeader } from '@/components/site-header';
 import {
   Route,
@@ -23,6 +24,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/upload" component={Upload} />
         <Route path="/drafts" component={Drafts} />
         <Route path="/drafts/:id" component={DraftDetail} />
         <Route path="/admin" component={Admin} />

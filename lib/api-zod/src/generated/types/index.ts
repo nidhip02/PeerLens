@@ -11,6 +11,8 @@ export * from './authorizationSessionHeaderParameter';
 export * from './authUser';
 export * from './authUserEnvelope';
 export * from './beginBrowserLoginParams';
+export * from './consentInput';
+export * from './consentStatus';
 export * from './draft';
 export * from './draftStatus';
 export * from './errorEnvelope';
