@@ -3,3 +3,4 @@
 - [Object storage quirks](object-storage.md) — pin @google-cloud/storage ^7 (v9 fails: no Project Id); delete test files before test rows.
 - [PDF extraction tuning](pdf-extraction-tuning.md) — tuned on public papers only; weak spots for drafts and for stored source text; LLM title accuracy unmeasured.
 - [Catalogue lookups](catalogue-lookups.md) — Crossref 429s above ~2 req/s; OpenAlex ~100 searches/day keyless but single-work lookups are free; no DOI filter batching.
+- [LLM provider limits](llm-provider-limits.md) — Groq free tier: which chat models exist and their per-minute/per-day token caps; re-check before naming a model.

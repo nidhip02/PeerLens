@@ -53,8 +53,21 @@ export const citationsTable = pgTable(
     // if not, why. Null: not tried (the source was not found).
     fullTextStatus: text("full_text_status", { enum: FULL_TEXT_STATUSES }),
     sourceTextKey: text("source_text_key"),
+    // The passage in the source that relates to the citing sentence. Always
+    // built by the app from stored sentences of the source (source_texts),
+    // never written by the AI model. Pieces that are not next to each other
+    // in the source are separated by " […] ".
     passage: text("passage"),
+    // Page of the source, such as "Page 4" or "Pages 4–5".
     passageLocation: text("passage_location"),
+    // The stored sentences the passage is made of, such as ["P3-S2", "P3-S3"].
+    passageSentenceIds: jsonb("passage_sentence_ids").$type<string[]>(),
+    // 1: found on the first try. 2: found after the search questions.
+    // Null: no passage.
+    passageRound: integer("passage_round"),
+    // How many sentence numbers the AI model returned that were thrown away
+    // because they do not exist or were not among the sentences it was shown.
+    passageIdsRejected: integer("passage_ids_rejected"),
     label: text("label", { enum: CITATION_LABELS }),
     explanation: text("explanation"),
     confidence: real("confidence"),

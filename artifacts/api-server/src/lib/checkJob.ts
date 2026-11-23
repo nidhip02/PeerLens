@@ -5,6 +5,7 @@ import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
+import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION } from "./passages";
 import { checkReferencesExist } from "./sources/existence";
 import { FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
 import { recordTrustSignals } from "./sources/trust";
@@ -126,6 +127,23 @@ async function checkDraft(draftId: number) {
       `${fullText.failed} could not be fetched, ${fullText.fromCache} from saved lookups`,
   );
 
+  // Step 6: for every citation whose source text is stored, the passage in
+  // the source that the citing sentence relies on. The AI model only chooses
+  // sentence numbers; the passage is built from the stored sentences.
+  const passages = await findPassages(
+    kept.map((pair) => {
+      const fullTextOf = references[pair.referenceIndex - 1].fullText;
+      return { sentence: pair.sentence, marker: pair.marker, sourceKey: fullTextOf?.status === "stored" ? fullTextOf.sourceKey : null };
+    }),
+  );
+  if (passages.summary.tried > 0) {
+    const s = passages.summary;
+    logger.info(
+      `draft id ${draftId}: passages looked for in ${s.tried} citations: ${s.round1} found in round 1, ${s.round2} in round 2, ${s.none} not found, ` +
+        `${s.errors} not finished; ${s.idsRejected} of ${s.idsReturned} sentence numbers from the model rejected`,
+    );
+  }
+
   // Save the text only if the draft still exists and is still inside its
   // 24 hours. The row is locked so the cleanup cannot slip in between.
   const saved = await db.transaction(async (tx) => {
@@ -156,6 +174,16 @@ async function checkDraft(draftId: number) {
           const reference = references[pair.referenceIndex - 1];
           // No readable source: the citation can only be "Couldn't check".
           const unreadable = reference.fullText && reference.fullText.status !== "stored" ? reference.fullText.status : null;
+          const passage = passages.results[i];
+          const found = passage?.status === "found" ? passage : null;
+          // A passage alone gets no label: whether it supports the sentence
+          // is decided in a later step.
+          const explanation =
+            unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION
+            : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION
+            : passage?.status === "none" ? NO_PASSAGE_EXPLANATION
+            : passage?.status === "error" ? PASSAGE_ERROR_EXPLANATION
+            : null;
           return {
             draftId,
             position: i + 1,
@@ -177,15 +205,20 @@ async function checkDraft(draftId: number) {
             citedByCount: reference.trust?.citedByCount ?? null,
             fullTextStatus: reference.fullText?.status ?? null,
             sourceTextKey: reference.fullText?.status === "stored" ? reference.fullText.sourceKey : null,
-            label: unreadable ? ("couldnt_check" as const) : null,
-            explanation: unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION : null,
+            label: explanation ? ("couldnt_check" as const) : null,
+            explanation,
+            passage: found?.passage ?? null,
+            passageLocation: found?.location ?? null,
+            passageSentenceIds: found?.sentenceIds ?? null,
+            passageRound: found?.round ?? null,
+            passageIdsRejected: passage ? passage.idsRejected : null,
           };
         }),
       );
     }
 
-    // Later steps (comparing each source's text with the citing
-    // sentence) are not built yet. When they are, they run before "done".
+    // The last step (does the passage support the citing sentence?) is
+    // not built yet. When they are, they run before "done".
     await tx
       .update(draftsTable)
       .set({ status: "done", errorMessage: null, citationsFound: search.pairs.length, citationMarkersMissed: search.markersMissed })

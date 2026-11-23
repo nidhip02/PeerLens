@@ -59,6 +59,10 @@ function Citations({ draft }: { draft: Draft }) {
         {found > q.data.length ? " (the limit per draft)" : ""}. {draft.citationMarkersMissed ?? 0} citation
         {draft.citationMarkersMissed === 1 ? "" : "s"} in the text could not be linked to a reference and were skipped.
       </p>
+      <p className="mt-1 text-sm text-muted-foreground" data-testid="text-passages-summary">
+        Passages: {q.data.filter((c) => c.passageRound === 1).length} found in round 1, {q.data.filter((c) => c.passageRound === 2).length} in round 2,{" "}
+        {q.data.filter((c) => c.fullTextStatus === "stored" && !c.passage && c.label === "couldnt_check").length} not found or not finished.
+      </p>
       {q.data.length > 0 && (
         <ol className="mt-3 divide-y divide-border border-y border-border">
           {q.data.map((c) => (
@@ -94,9 +98,21 @@ function Citations({ draft }: { draft: Draft }) {
                     <span className="font-mono text-[11px] uppercase tracking-[0.08em]">Couldn't check</span>
                     {c.explanation ? <span className="block text-muted-foreground">{c.explanation}</span> : null}
                   </p>
+                ) : c.passage ? (
+                  <figure className="mt-3 border-l-2 border-primary/50 pl-3" data-testid={"text-citation-passage-" + c.id}>
+                    <figcaption className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                      Passage in the source · {c.passageLocation} · {c.passageSentenceIds?.join(", ")} · found in round {c.passageRound}
+                    </figcaption>
+                    {/* Pieces that are not next to each other in the source are shown apart. */}
+                    {c.passage.split(" […] ").map((piece, i) => (
+                      <blockquote key={i} className="mt-1 break-words font-serif text-sm text-foreground">“{piece}”</blockquote>
+                    ))}
+                    <p className="mt-1 text-xs text-muted-foreground">Word for word from the source. Whether it supports the sentence is not judged yet.</p>
+                  </figure>
                 ) : c.fullTextStatus === "stored" ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    <span className="font-mono uppercase tracking-[0.08em] text-foreground">Full text · </span>Stored. Not compared with this sentence yet.
+                    <span className="font-mono uppercase tracking-[0.08em] text-foreground">Full text · </span>Stored. No passage looked for (the AI model is
+                    not set up).
                   </p>
                 ) : null}
               </div>

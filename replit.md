@@ -117,3 +117,15 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Citations of a source that is not stored get the label `couldnt_check`. For `no_open_version` the explanation is the user's exact sentence: "The source isn't openly available (it may be paywalled). Check it through the Cornell Library." For `fetch_failed` a second sentence is used (`FETCH_FAILED_EXPLANATION`).
 - Admin page: each reference shows what was stored and from which website, with "Show text" for the numbered text.
 - Add `--exists --sources` to the extract command to run this step from the Shell.
+
+## Finding the passage in the source (step 6)
+- Code in `artifacts/api-server/src/lib/passages/`. Runs after step 5, for every citation whose source text is stored. Needs the LLM settings; without them no passage is looked for and the citation keeps no label.
+- Works like a featured snippet (user's rule): the passage is picked from text that already exists in the source. The AI model never writes passage text. It is shown numbered sentences (`P3-S2`) and replies only with `{ "sentence_ids": [...] }`; the app builds the passage from the stored sentences.
+- Round 1: keyword search (BM25) over the source, the best 20 pieces re-ranked by a small reranker model that runs inside the server (`Xenova/ms-marco-MiniLM-L-6-v2`, downloaded once from huggingface.co; falls back to keyword order if it cannot load), the best 5 shown to the AI model, which chooses 1–3 sentences or none.
+- Round 2, only if round 1 chose nothing: the AI model writes 2–3 search questions, the source is searched with each, the results are merged without the pieces already shown, and the model chooses once more. Never more than 2 rounds (cost).
+- Long paragraphs are shown in pieces of at most 6 sentences to keep requests small; sentence numbers stay those of the stored paragraph.
+- Safety net in code: ids that do not exist or were not shown are thrown away and counted; every piece of the passage must appear in the stored source text (ignoring whitespace and hyphens). The counts are logged per draft and saved per citation (`passage_ids_rejected`).
+- Saved on the citation: `passage` (pieces that are not adjacent are separated by " […] "), `passage_location` ("Page 4"), `passage_sentence_ids`, `passage_round` (1 or 2).
+- No passage after 2 rounds: label `couldnt_check`, explanation "We couldn't find the part of the source this sentence relies on." (user's sentence). AI service unreachable: `couldnt_check` with `PASSAGE_ERROR_EXPLANATION`. A found passage gets no label yet; judging it is a later step.
+- The search questions come from draft text: they are never stored or logged.
+- From the Shell: add `--exists --sources --passages=10` to the extract command (`--retrieval-only` shows the search results without asking the AI model).

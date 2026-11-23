@@ -249,6 +249,26 @@ export interface Citation {
      */
   explanation: string | null;
   fullTextStatus: FullTextStatus | null;
+  /**
+     * Word for word from the source. Pieces that are not next to each other are separated by " […] ".
+     * @nullable
+     */
+  passage: string | null;
+  /**
+     * Page of the source, such as "Page 4"
+     * @nullable
+     */
+  passageLocation: string | null;
+  /**
+     * The stored sentences the passage is made of, such as P3-S2
+     * @nullable
+     */
+  passageSentenceIds: string[] | null;
+  /**
+     * 1 when found on the first try, 2 when found after the search questions
+     * @nullable
+     */
+  passageRound: number | null;
 }
 
 export type FullTextInfoStatus = typeof FullTextInfoStatus[keyof typeof FullTextInfoStatus];

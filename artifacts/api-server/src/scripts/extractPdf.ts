@@ -121,6 +121,43 @@ if (args.includes("--exists")) {
       else console.log(`${r.index}. ${r.fullText.status === "no_open_version" ? "NO OPEN VERSION" : "FETCH FAILED (" + r.fullText.problem + ")"}  ${short(r.matchedTitle ?? "", 80)}`);
     }
     console.log(`\n${fullText.stored} stored, ${fullText.noOpenVersion} not openly available, ${fullText.failed} could not be fetched; ${fullText.fromCache} already saved. Took ${Math.round((Date.now() - t0) / 1000)} s.`);
+
+    // Add --passages=10 to also look for the passage of the first 10
+    // citations that have source text. Needs the LLM secrets, except with
+    // --retrieval-only, which shows what the search finds and asks no AI model.
+    const wanted = args.find((a) => a.startsWith("--passages"));
+    if (wanted) {
+      const limit = Number(wanted.split("=")[1]) || 10;
+      const pairs = findCitations(text.body, references)
+        .pairs.filter((p) => references[p.referenceIndex - 1].fullText?.status === "stored")
+        .slice(0, limit);
+      console.log(`\n=== PASSAGES for the first ${pairs.length} citations with source text ===`);
+      if (args.includes("--retrieval-only")) {
+        const { db, sourceTextsTable } = await import("@workspace/db");
+        const { eq } = await import("drizzle-orm");
+        const { buildIndex, retrieve } = await import("../lib/passages/retrieve");
+        const { rerankerAvailable } = await import("../lib/passages/rerank");
+        console.log(`Reranker model available: ${await rerankerAvailable()}`);
+        for (const [i, p] of pairs.entries()) {
+          const [row] = await db.select().from(sourceTextsTable).where(eq(sourceTextsTable.sourceKey, references[p.referenceIndex - 1].fullText!.sourceKey!));
+          const chunks = await retrieve(buildIndex(row.paragraphs ?? []), p.sentence, 5);
+          console.log(`\n${i + 1}. ${p.marker} ${short(p.sentence, 200)}`);
+          for (const c of chunks) console.log(`     P${c.paragraph}-S${c.sentences[0].n}..S${c.sentences.at(-1)!.n} p.${c.page}: ${short(c.text, 150)}`);
+        }
+      } else {
+        const { findPassages } = await import("../lib/passages");
+        const t1 = Date.now();
+        const { results, summary: found } = await findPassages(pairs.map((p) => ({ sentence: p.sentence, marker: p.marker, sourceKey: references[p.referenceIndex - 1].fullText!.sourceKey })));
+        pairs.forEach((p, i) => {
+          const r = results[i];
+          console.log(`\n${i + 1}. ${p.marker} ref ${p.referenceIndex} (${references[p.referenceIndex - 1].fullText!.fetchedFrom})\n   SENTENCE: ${short(p.sentence, 300)}`);
+          if (!r) console.log("   not tried (LLM secrets not set?)");
+          else if (r.status === "found") console.log(`   ROUND ${r.round}, ${r.location}, ${r.sentenceIds.join(" ")}\n   PASSAGE: ${r.passage}`);
+          else console.log(r.status === "none" ? "   NOT FOUND after 2 rounds" : "   NOT FINISHED (the AI model could not be asked)");
+        });
+        console.log(`\n${found.round1} found in round 1, ${found.round2} in round 2, ${found.none} not found, ${found.errors} not finished. ${found.idsRejected} of ${found.idsReturned} sentence numbers rejected. Took ${Math.round((Date.now() - t1) / 1000)} s.`);
+      }
+    }
   }
   console.log(`Trust signals: ${trustSummary.recorded} sources, ${trustSummary.retracted} retracted, ${trustSummary.hasNotice} with a correction or concern, ${trustSummary.notChecked} not checked.`);
   process.exit(0);

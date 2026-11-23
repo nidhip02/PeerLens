@@ -229,7 +229,11 @@ export const ListDraftCitationsResponseItem = zod.object({
   "citedByCount": zod.int().nullable().describe('From OpenAlex'),
   "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('Why the citation has its label. Never quotes the draft.'),
-  "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.')
+  "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.'),
+  "passage": zod.string().nullable().describe('Word for word from the source. Pieces that are not next to each other are separated by " […] ".'),
+  "passageLocation": zod.string().nullable().describe('Page of the source, such as "Page 4"'),
+  "passageSentenceIds": zod.array(zod.string()).nullable().describe('The stored sentences the passage is made of, such as P3-S2'),
+  "passageRound": zod.int().nullable().describe('1 when found on the first try, 2 when found after the search questions')
 })
 export const ListDraftCitationsResponse = zod.array(ListDraftCitationsResponseItem)
 

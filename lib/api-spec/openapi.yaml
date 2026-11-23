@@ -658,7 +658,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation]
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound]
       properties:
         id:
           type: integer
@@ -713,6 +713,20 @@ components:
           description: Why the citation has its label. Never quotes the draft.
         fullTextStatus:
           $ref: "#/components/schemas/FullTextStatus"
+        passage:
+          type: ["string", "null"]
+          description: Word for word from the source. Pieces that are not next to each other are separated by " […] ".
+        passageLocation:
+          type: ["string", "null"]
+          description: Page of the source, such as "Page 4"
+        passageSentenceIds:
+          type: ["array", "null"]
+          items:
+            type: string
+          description: The stored sentences the passage is made of, such as P3-S2
+        passageRound:
+          type: ["integer", "null"]
+          description: 1 when found on the first try, 2 when found after the search questions
     FullTextStatus:
       type: ["string", "null"]
       enum: [stored, no_open_version, fetch_failed, null]
