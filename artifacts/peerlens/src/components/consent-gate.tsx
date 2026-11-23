@@ -10,7 +10,7 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 
 const TERMS = [
   "Your draft is used only to check its citations.",
-  "Your draft and its extracted text are deleted within 24 hours. Results (the citation rows) stay until you delete them.",
+  "Your draft and all text taken from it, including the citing sentences, are deleted within 24 hours. The list of cited references and their results stays until you delete it.",
   "Your draft is never used to train AI models.",
   "Parts of your draft (citing sentences) are sent to an AI model to compare them with sources.",
   "PeerLens can be wrong. \"Exact passage\" is not a guarantee that the citation is correct. Always read the source yourself.",

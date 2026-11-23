@@ -1,4 +1,4 @@
-import { db, draftExtractionsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
+import { citationsTable, db, draftExtractionsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
 import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { CHECK_ERRORS } from "./checkJob";
 import { deleteStoredFile } from "./draftFiles";
@@ -13,8 +13,9 @@ export interface CleanupResult {
 }
 
 // Deletes the stored file and the extracted text of every draft past its
-// delete_after time. The draft row and its citation rows are kept so results
-// stay visible.
+// delete_after time, and removes the citing sentence (which is draft text)
+// from its citation rows. The draft row and the rest of each citation row
+// (the reference and the label) are kept so results stay visible.
 //
 // If extracted draft text is ever stored anywhere else, delete it here too.
 //
@@ -55,6 +56,19 @@ export async function runCleanup(): Promise<CleanupResult> {
     for (const row of deleted) logger.info(`deleted extracted text of draft id ${row.draftId}`);
   } catch {
     logger.error("could not delete extracted text");
+  }
+
+  // Citing sentences are draft text too. Only the sentence is removed.
+  try {
+    const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
+    const blanked = await db
+      .update(citationsTable)
+      .set({ citingSentence: null })
+      .where(and(inArray(citationsTable.draftId, expiredIds), isNotNull(citationsTable.citingSentence)))
+      .returning({ draftId: citationsTable.draftId });
+    for (const draftId of new Set(blanked.map((row) => row.draftId))) logger.info(`deleted citing sentences of draft id ${draftId}`);
+  } catch {
+    logger.error("could not delete citing sentences");
   }
 
   // A draft whose time ran out before its check finished cannot be checked.

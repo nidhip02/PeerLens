@@ -67,7 +67,7 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Draft files live only under the private object storage directory. There is deliberately no route that serves a draft file back, and the object storage template's public and generic serving routes are not mounted. Do not add them.
 - Every stored file must have a row that points at it (`drafts.storage_key` or `pending_uploads`), otherwise nothing will ever delete it. Delete the file before deleting the row.
 - Events: `upload` for every draft; `reupload` as well when the same user already has a draft with the same or a similar file name (`earlier_draft_id` points at it). "Similar" compares file names only; the paper's title is not read yet.
-- Cleanup (`artifacts/api-server/src/lib/cleanup.ts`) runs when the server starts and every hour after. It deletes files of drafts past `delete_after` and unfinished uploads older than one hour, and keeps draft and citation rows. It logs only "deleted draft id X". It also deletes extracted text (see below).
+- Cleanup (`artifacts/api-server/src/lib/cleanup.ts`) runs when the server starts and every hour after. It deletes files of drafts past `delete_after` and unfinished uploads older than one hour, and keeps draft and citation rows (minus the citing sentence). It logs only "deleted draft id X". It also deletes extracted text (see below).
 - Admins can run cleanup from the /admin page.
 - `@google-cloud/storage` must stay on version 7 (see `.agents/memory`).
 
@@ -80,5 +80,5 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Extracted text is stored only in the `draft_extractions` table. Cleanup deletes the row once the draft is past `delete_after`; deleting the account deletes it too. Do not store draft text anywhere else (not in events, not in logs).
 - Admins can view the extracted text of their own drafts on /admin, and run the check again. Admins cannot see other users' drafts; keep it that way.
 - To try the extraction on a PDF file from the Shell: `pnpm --filter @workspace/api-server run extract -- path/to/file.pdf` (add `--all` to print everything, `--no-llm` to skip the LLM).
-- `citations.citing_sentence` is draft text and is currently kept after the 24 hours so results stay readable. Whether to blank it at cleanup is an open question for the user.
+- `citations.citing_sentence` is draft text. Cleanup sets it to null once the draft is past `delete_after` (user's decision); the reference and label on the row are kept. Any later column that quotes the draft (for example an explanation) must be blanked there too, or must not quote the draft.
 - Add `--citations` to the extract command to list the citations found.

@@ -65,7 +65,11 @@ function Citations({ draft }: { draft: Draft }) {
                 <span className="block normal-case tracking-normal">p. {c.page}</span>
               </span>
               <div className="min-w-0 text-sm leading-relaxed">
-                <p className="break-words text-foreground">{c.citingSentence}</p>
+                {c.citingSentence === null ? (
+                  <p className="italic text-muted-foreground">Sentence deleted 24 hours after upload.</p>
+                ) : (
+                  <p className="break-words text-foreground">{c.citingSentence}</p>
+                )}
                 <p className="mt-2 break-words text-xs text-muted-foreground">
                   <span className="font-mono uppercase tracking-[0.08em]">Reference {c.referenceIndex}</span>
                   {c.referenceTitle ? <span className="font-serif text-sm text-foreground"> · {c.referenceTitle}</span> : null}

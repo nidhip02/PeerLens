@@ -629,7 +629,8 @@ components:
         page:
           type: ["integer", "null"]
         citingSentence:
-          type: string
+          type: ["string", "null"]
+          description: The full citing sentence. Null once the draft is more than 24 hours old.
         referenceIndex:
           type: ["integer", "null"]
           description: Position of the cited entry in the draft's reference list, starting at 1

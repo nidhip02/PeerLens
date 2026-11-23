@@ -23,7 +23,9 @@ export const citationsTable = pgTable(
     position: integer("position"),
     // Page of the draft the citing sentence is on.
     page: integer("page"),
-    citingSentence: text("citing_sentence").notNull(),
+    // Draft text. The cleanup sets it to null once the draft is past its
+    // 24 hours; the rest of the row is kept.
+    citingSentence: text("citing_sentence"),
     // Which entry of the draft's reference list is cited, starting at 1.
     referenceIndex: integer("reference_index"),
     referenceText: text("reference_text"),

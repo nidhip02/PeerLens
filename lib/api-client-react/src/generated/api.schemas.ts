@@ -107,7 +107,11 @@ export interface Citation {
   position: number | null;
   /** @nullable */
   page: number | null;
-  citingSentence: string;
+  /**
+     * The full citing sentence. Null once the draft is more than 24 hours old.
+     * @nullable
+     */
+  citingSentence: string | null;
   /**
      * Position of the cited entry in the draft's reference list, starting at 1
      * @nullable

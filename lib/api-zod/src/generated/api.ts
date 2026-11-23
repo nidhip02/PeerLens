@@ -205,7 +205,7 @@ export const ListDraftCitationsResponseItem = zod.object({
   "id": zod.int(),
   "position": zod.int().nullable(),
   "page": zod.int().nullable(),
-  "citingSentence": zod.string(),
+  "citingSentence": zod.string().nullable().describe('The full citing sentence. Null once the draft is more than 24 hours old.'),
   "referenceIndex": zod.int().nullable().describe('Position of the cited entry in the draft\'s reference list, starting at 1'),
   "referenceText": zod.string().nullable(),
   "referenceTitle": zod.string().nullable(),
