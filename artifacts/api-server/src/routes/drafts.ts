@@ -3,15 +3,18 @@ import {
   CreateDraftBody,
   GetDraftParams,
   GetDraftResponse,
+  ListDraftCitationsParams,
+  ListDraftCitationsResponse,
   ListDraftsResponse,
   RequestDraftUploadBody,
   RequestDraftUploadResponse,
 } from "@workspace/api-zod";
-import { db, draftsTable, eventsTable, pendingUploadsTable } from "@workspace/db";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { citationsTable, db, draftsTable, eventsTable, pendingUploadsTable } from "@workspace/db";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { enqueueDraftCheck } from "../lib/checkJob";
 import { requireConsent } from "../lib/consent";
+import { draftColumns } from "../lib/draftColumns";
 import { checkStoredPdf, createPrivateUpload, deleteStoredFile, MAX_PDF_BYTES } from "../lib/draftFiles";
 import { isSimilarDraftName } from "../lib/similarName";
 
@@ -22,16 +25,6 @@ const UPLOAD_NOT_FINISHED = "The upload did not finish. Please try again.";
 
 const router: IRouter = Router();
 
-// Only the columns the app shows. Draft text is never returned or logged.
-const draftColumns = {
-  id: draftsTable.id,
-  filename: draftsTable.filename,
-  status: draftsTable.status,
-  createdAt: draftsTable.createdAt,
-  deleteAfter: draftsTable.deleteAfter,
-  errorMessage: draftsTable.errorMessage,
-  fileDeletedAt: draftsTable.fileDeletedAt,
-};
 
 router.get("/drafts", async (req, res) => {
   if (!req.isAuthenticated()) {
@@ -72,6 +65,46 @@ router.get("/drafts/:id", async (req, res) => {
   }
 
   res.json(GetDraftResponse.parse(draft));
+});
+
+// The citations found in one of the signed-in user's own drafts.
+router.get("/drafts/:id/citations", async (req, res) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not signed in" });
+    return;
+  }
+  const params = ListDraftCitationsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(404).json({ error: "Draft not found" });
+    return;
+  }
+  // Checked separately so that "no citations" and "not your draft" differ.
+  const [draft] = await db
+    .select({ id: draftsTable.id })
+    .from(draftsTable)
+    .where(and(eq(draftsTable.id, params.data.id), eq(draftsTable.userId, req.user.id)));
+  if (!draft) {
+    res.status(404).json({ error: "Draft not found" });
+    return;
+  }
+  const rows = await db
+    .select({
+      id: citationsTable.id,
+      position: citationsTable.position,
+      page: citationsTable.page,
+      citingSentence: citationsTable.citingSentence,
+      referenceIndex: citationsTable.referenceIndex,
+      referenceText: citationsTable.referenceText,
+      referenceTitle: citationsTable.referenceTitle,
+      doi: citationsTable.doi,
+      arxivId: citationsTable.arxivId,
+      label: citationsTable.label,
+    })
+    .from(citationsTable)
+    .where(eq(citationsTable.draftId, draft.id))
+    .orderBy(asc(citationsTable.position), asc(citationsTable.id));
+  res.set("Cache-Control", "no-store");
+  res.json(ListDraftCitationsResponse.parse(rows));
 });
 
 // Step 1 of an upload: check the file details and hand out a private,

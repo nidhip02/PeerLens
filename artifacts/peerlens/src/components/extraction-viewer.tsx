@@ -2,10 +2,13 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetDraftExtractionQueryKey,
+  getListDraftCitationsQueryKey,
   getListDraftsQueryKey,
   useGetDraftExtraction,
+  useListDraftCitations,
   useListDrafts,
   useRecheckDraft,
+  type Draft,
   type ExtractedBlock,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +39,44 @@ function Blocks({ blocks, showKind }: { blocks: ExtractedBlock[]; showKind?: boo
         </li>
       ))}
     </ol>
+  );
+}
+
+// The citations table: one row per citing sentence and cited reference.
+function Citations({ draft }: { draft: Draft }) {
+  const q = useListDraftCitations(draft.id, { query: { queryKey: getListDraftCitationsQueryKey(draft.id), retry: false } });
+  if (q.isLoading) return <div className="mt-6 h-4 w-48 animate-pulse rounded-sm bg-muted" aria-busy="true" />;
+  if (q.isError || !q.data) return <p className="mt-6 text-sm text-destructive" role="alert">The citations could not be loaded.</p>;
+  const found = draft.citationsFound ?? q.data.length;
+  return (
+    <section className="mt-8" data-testid="section-citations">
+      <h3 className="text-lg font-medium">Citations</h3>
+      <p className="mt-2 text-sm text-muted-foreground" data-testid="text-citations-summary">
+        {found} citing sentence + reference pair{found === 1 ? "" : "s"} found. {q.data.length} saved as rows
+        {found > q.data.length ? " (the limit per draft)" : ""}. {draft.citationMarkersMissed ?? 0} citation
+        {draft.citationMarkersMissed === 1 ? "" : "s"} in the text could not be linked to a reference and were skipped.
+      </p>
+      {q.data.length > 0 && (
+        <ol className="mt-3 divide-y divide-border border-y border-border">
+          {q.data.map((c) => (
+            <li key={c.id} className="grid gap-1 py-4 sm:grid-cols-[4rem_1fr] sm:gap-4" data-testid={"row-citation-" + c.id}>
+              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                {c.position}
+                <span className="block normal-case tracking-normal">p. {c.page}</span>
+              </span>
+              <div className="min-w-0 text-sm leading-relaxed">
+                <p className="break-words text-foreground">{c.citingSentence}</p>
+                <p className="mt-2 break-words text-xs text-muted-foreground">
+                  <span className="font-mono uppercase tracking-[0.08em]">Reference {c.referenceIndex}</span>
+                  {c.referenceTitle ? <span className="font-serif text-sm text-foreground"> · {c.referenceTitle}</span> : null}
+                  <span className="block">{c.referenceText}</span>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
@@ -134,6 +175,7 @@ export function ExtractionViewer() {
       onSuccess: (_, vars) => {
         void queryClient.invalidateQueries({ queryKey: getListDraftsQueryKey() });
         queryClient.removeQueries({ queryKey: getGetDraftExtractionQueryKey(vars.id) });
+        queryClient.removeQueries({ queryKey: getListDraftCitationsQueryKey(vars.id) });
       },
     },
   });
@@ -182,7 +224,10 @@ export function ExtractionViewer() {
           {current.status === "checking" ? (
             <p className="mt-4 text-sm text-muted-foreground" role="status">This draft is being checked. The text appears here when it finishes.</p>
           ) : (
-            <Extraction key={current.id + current.status} draftId={current.id} />
+            <>
+              {current.status === "done" && <Citations key={"c" + current.id + current.status} draft={current} />}
+              <Extraction key={current.id + current.status} draftId={current.id} />
+            </>
           )}
         </div>
       )}

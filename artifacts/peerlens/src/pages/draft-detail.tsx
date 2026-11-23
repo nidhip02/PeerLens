@@ -62,6 +62,25 @@ export default function DraftDetail() {
             We're checking your citations. This can take a few minutes. You can leave this page.
           </p>
         )}
+        {d.status === "done" && d.citationsFound !== null && (
+          <div className="max-w-prose space-y-3 text-[15px] leading-relaxed" data-testid="panel-citation-counts">
+            <p data-testid="text-citations-found">
+              {d.citationsFound === 0
+                ? "We did not find any citations in the body of this draft."
+                : `We found ${d.citationsFound} citation${d.citationsFound === 1 ? "" : "s"} in this draft.`}
+            </p>
+            {d.citationsChecked !== null && d.citationsFound > d.citationsChecked && (
+              <p className="border-l-2 border-primary bg-accent px-4 py-3" data-testid="text-citation-limit">
+                We check at most {d.citationsChecked} citations per draft. Only the first {d.citationsChecked} of the {d.citationsFound} in this draft are checked.
+              </p>
+            )}
+            {!!d.citationMarkersMissed && (
+              <p className="text-sm text-muted-foreground" data-testid="text-citations-missed">
+                {d.citationMarkersMissed} citation{d.citationMarkersMissed === 1 ? "" : "s"} in the text could not be matched to an entry in your reference list and {d.citationMarkersMissed === 1 ? "was" : "were"} skipped.
+              </p>
+            )}
+          </div>
+        )}
         {d.status !== "failed" && d.status !== "checking" && <Note>Citation results will appear here.</Note>}
       </div>
     );

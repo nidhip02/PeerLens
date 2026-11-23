@@ -10,7 +10,8 @@ export const CITATION_LABELS = [
 ] as const;
 export type CitationLabel = (typeof CITATION_LABELS)[number];
 
-// One row per citation found in a draft. Rows are deleted with their draft.
+// One row per citing sentence + cited reference. A sentence that cites three
+// references has three rows. Rows are deleted with their draft.
 export const citationsTable = pgTable(
   "citations",
   {
@@ -18,7 +19,13 @@ export const citationsTable = pgTable(
     draftId: integer("draft_id")
       .notNull()
       .references(() => draftsTable.id, { onDelete: "cascade" }),
+    // Order of appearance in the draft, starting at 1.
+    position: integer("position"),
+    // Page of the draft the citing sentence is on.
+    page: integer("page"),
     citingSentence: text("citing_sentence").notNull(),
+    // Which entry of the draft's reference list is cited, starting at 1.
+    referenceIndex: integer("reference_index"),
     referenceText: text("reference_text"),
     referenceTitle: text("reference_title"),
     doi: text("doi"),

@@ -40,6 +40,10 @@ function clean(text: string): string {
   return (
     text
       .normalize("NFKC")
+      // Invisible control characters, which the database cannot store, and
+      // halves of broken characters.
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ufffe\uffff]/g, "")
+      .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
       .replace(/\u00ad/g, "")
       // PDFs made with LaTeX often store "ï" as a loose accent followed by
       // the letter. Put the accent back on its letter.

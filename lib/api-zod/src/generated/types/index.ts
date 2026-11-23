@@ -11,6 +11,8 @@ export * from './authorizationSessionHeaderParameter';
 export * from './authUser';
 export * from './authUserEnvelope';
 export * from './beginBrowserLoginParams';
+export * from './citation';
+export * from './citationLabel';
 export * from './cleanupResult';
 export * from './consentInput';
 export * from './consentStatus';

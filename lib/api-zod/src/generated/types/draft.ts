@@ -22,4 +22,19 @@ export interface Draft {
      * @nullable
      */
   fileDeletedAt: Date | null;
+  /**
+     * Citing sentence and reference pairs found in the draft. Null until the check has run.
+     * @nullable
+     */
+  citationsFound: number | null;
+  /**
+     * How many of those are checked. At most 150 per draft.
+     * @nullable
+     */
+  citationsChecked: number | null;
+  /**
+     * Citations seen in the text that could not be linked to an entry of the reference list.
+     * @nullable
+     */
+  citationMarkersMissed: number | null;
 }

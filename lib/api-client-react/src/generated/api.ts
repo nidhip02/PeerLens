@@ -28,6 +28,7 @@ import type {
   AdminStatus,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
+  Citation,
   CleanupResult,
   ConsentInput,
   ConsentStatus,
@@ -1130,6 +1131,108 @@ export function useGetDraft<TData = Awaited<ReturnType<typeof getDraft>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetDraftQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListDraftCitationsUrl = (id: number,) => {
+
+
+
+
+  return `/api/drafts/${id}/citations`
+}
+
+/**
+ * One row per citing sentence and cited reference, in the order they appear in the draft.
+ * @summary Citations found in one of the signed-in user's drafts
+ */
+export const listDraftCitations = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Citation[]> => {
+
+  return customFetch<Citation[]>(getListDraftCitationsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDraftCitationsQueryKey = (id: number,) => {
+    return [
+    `/api/drafts/${id}/citations`
+    ] as const;
+    }
+
+
+export const getListDraftCitationsQueryOptions = <TData = Awaited<ReturnType<typeof listDraftCitations>>, TError = ErrorType<ErrorEnvelope>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDraftCitationsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDraftCitations>>> = ({ signal }) => listDraftCitations(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDraftCitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listDraftCitations>>>
+export type ListDraftCitationsQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useListDraftCitations<TData = Awaited<ReturnType<typeof listDraftCitations>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDraftCitations>>,
+          TError,
+          Awaited<ReturnType<typeof listDraftCitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDraftCitations<TData = Awaited<ReturnType<typeof listDraftCitations>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDraftCitations>>,
+          TError,
+          Awaited<ReturnType<typeof listDraftCitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDraftCitations<TData = Awaited<ReturnType<typeof listDraftCitations>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Citations found in one of the signed-in user's drafts
+ */
+
+export function useListDraftCitations<TData = Awaited<ReturnType<typeof listDraftCitations>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDraftCitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDraftCitationsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

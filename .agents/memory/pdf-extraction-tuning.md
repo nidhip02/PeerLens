@@ -11,3 +11,7 @@ Known weak spots: sentences that wrap around a display formula are kept in piece
 Reference-title accuracy with the LLM (target: 90%) was not measured as of 2026-11-23 because the LLM secrets were not set.
 
 Inspecting a real user's draft for debugging: print structure only (counts, sizes, whether a heading matches), never the text.
+
+Some PDFs contain NUL and other control characters in their text; PostgreSQL rejects them in text and jsonb, which failed the whole draft with a generic error. They are stripped where lines are read. If a new text source is added, strip them there too.
+
+Citation finding: superscript-number citations (no brackets) are not detected, because the text layer does not mark superscripts.

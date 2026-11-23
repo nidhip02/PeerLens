@@ -4,6 +4,7 @@ import { and, eq, gt, isNotNull } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { isAdmin } from "../lib/admin";
 import { enqueueDraftCheck } from "../lib/checkJob";
+import { draftColumns } from "../lib/draftColumns";
 import { runCleanup } from "../lib/cleanup";
 import { llmConfigured } from "../lib/llm";
 
@@ -94,15 +95,7 @@ router.post("/admin/drafts/:id/recheck", async (req, res) => {
     .update(draftsTable)
     .set({ status: "checking", errorMessage: null, checkAttempts: 0 })
     .where(and(mine, isNotNull(draftsTable.storageKey), gt(draftsTable.deleteAfter, new Date())))
-    .returning({
-      id: draftsTable.id,
-      filename: draftsTable.filename,
-      status: draftsTable.status,
-      createdAt: draftsTable.createdAt,
-      deleteAfter: draftsTable.deleteAfter,
-      errorMessage: draftsTable.errorMessage,
-      fileDeletedAt: draftsTable.fileDeletedAt,
-    });
+    .returning(draftColumns);
   if (!draft) {
     const [exists] = await db.select({ id: draftsTable.id }).from(draftsTable).where(mine);
     if (exists) res.status(400).json({ error: "This draft's file has been deleted. Upload it again to check it." });

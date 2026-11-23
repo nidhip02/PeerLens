@@ -1,7 +1,8 @@
-import { db, draftExtractionsTable, draftsTable } from "@workspace/db";
+import { citationsTable, db, draftExtractionsTable, draftsTable } from "@workspace/db";
 import { and, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { downloadStoredFile } from "./draftFiles";
 import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract";
+import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
 
@@ -90,6 +91,12 @@ async function checkDraft(draftId: number) {
   // not throw for a bad entry.
   const references = await parseReferences(text.references);
 
+  // Step 2: find every in-text citation in the body and link it to its
+  // reference. Citations that cannot be linked are skipped but counted.
+  const search = findCitations(text.body, references);
+  // Cost limit: only the first ones, in reading order, become rows.
+  const kept = search.pairs.slice(0, MAX_CITATIONS_PER_DRAFT);
+
   // Save the text only if the draft still exists and is still inside its
   // 24 hours. The row is locked so the cleanup cannot slip in between.
   const saved = await db.transaction(async (tx) => {
@@ -112,9 +119,33 @@ async function checkDraft(draftId: number) {
       .values({ draftId, ...values })
       .onConflictDoUpdate({ target: draftExtractionsTable.draftId, set: values });
 
-    // Later steps (finding each citation, looking up its source, comparing
-    // them) are not built yet. When they are, they run here, before "done".
-    await tx.update(draftsTable).set({ status: "done", errorMessage: null }).where(eq(draftsTable.id, draftId));
+    // Checking again starts from a clean slate.
+    await tx.delete(citationsTable).where(eq(citationsTable.draftId, draftId));
+    if (kept.length > 0) {
+      await tx.insert(citationsTable).values(
+        kept.map((pair, i) => {
+          const reference = references[pair.referenceIndex - 1];
+          return {
+            draftId,
+            position: i + 1,
+            page: pair.page,
+            citingSentence: pair.sentence,
+            referenceIndex: reference.index,
+            referenceText: reference.raw,
+            referenceTitle: reference.title,
+            doi: reference.doi,
+            arxivId: reference.arxivId,
+          };
+        }),
+      );
+    }
+
+    // Later steps (looking up each source, comparing it with the citing
+    // sentence) are not built yet. When they are, they run before "done".
+    await tx
+      .update(draftsTable)
+      .set({ status: "done", errorMessage: null, citationsFound: search.pairs.length, citationMarkersMissed: search.markersMissed })
+      .where(eq(draftsTable.id, draftId));
     return true;
   });
   if (saved) logger.info(`checked draft id ${draftId}`);

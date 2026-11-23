@@ -118,7 +118,10 @@ export const ListDraftsResponseItem = zod.object({
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
   "errorMessage": zod.string().nullable(),
-  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
+  "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
+  "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
 })
 export const ListDraftsResponse = zod.array(ListDraftsResponseItem)
 
@@ -141,7 +144,10 @@ export const CreateDraftResponse = zod.object({
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
   "errorMessage": zod.string().nullable(),
-  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
+  "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
+  "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
 })
 
 
@@ -180,8 +186,34 @@ export const GetDraftResponse = zod.object({
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
   "errorMessage": zod.string().nullable(),
-  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
+  "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
+  "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
 })
+
+
+/**
+ * One row per citing sentence and cited reference, in the order they appear in the draft.
+ * @summary Citations found in one of the signed-in user's drafts
+ */
+export const ListDraftCitationsParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ListDraftCitationsResponseItem = zod.object({
+  "id": zod.int(),
+  "position": zod.int().nullable(),
+  "page": zod.int().nullable(),
+  "citingSentence": zod.string(),
+  "referenceIndex": zod.int().nullable().describe('Position of the cited entry in the draft\'s reference list, starting at 1'),
+  "referenceText": zod.string().nullable(),
+  "referenceTitle": zod.string().nullable(),
+  "doi": zod.string().nullable(),
+  "arxivId": zod.string().nullable(),
+  "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable()
+})
+export const ListDraftCitationsResponse = zod.array(ListDraftCitationsResponseItem)
 
 
 /**
@@ -283,7 +315,10 @@ export const RecheckDraftResponse = zod.object({
   "createdAt": zod.coerce.date().describe('When the draft was uploaded'),
   "deleteAfter": zod.coerce.date().describe('When the file and extracted text are deleted (24 hours after upload)'),
   "errorMessage": zod.string().nullable(),
-  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.')
+  "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
+  "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
+  "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
 })
 
 

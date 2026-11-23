@@ -29,6 +29,11 @@ export const draftsTable = pgTable(
     // How many times the background check has started on this draft. Stops a
     // draft that crashes the server from being retried forever.
     checkAttempts: integer("check_attempts").notNull().default(0),
+    // Sentence + reference pairs found in the body. Can be more than the
+    // number of citation rows, which is capped. Null until the check has run.
+    citationsFound: integer("citations_found"),
+    // Citations seen in the text that could not be linked to a reference.
+    citationMarkersMissed: integer("citation_markers_missed"),
   },
   (table) => [
     index("drafts_user_id_idx").on(table.userId),

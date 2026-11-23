@@ -47,3 +47,22 @@ if (args.includes("--no-llm") || !llmConfigured()) {
   const ok = parsed.filter((r) => r.parseStatus === "parsed").length;
   console.log(`\nParsed ${ok} of ${parsed.length} references; the rest are kept as raw text.`);
 }
+
+// Add --citations to list the in-text citations found in the body.
+if (args.includes("--citations")) {
+  const { findCitations, MAX_CITATIONS_PER_DRAFT } = await import("../lib/extract/citations");
+  const references = text.references.map((r, i) => ({ index: i + 1, raw: r.raw, authors: [], year: null }));
+  const found = findCitations(text.body, references);
+  console.log(`\n=== CITATIONS (${found.style === "numeric" ? "numbered style" : "author-year style"}) ===`);
+  console.log(
+    `${found.pairs.length} sentence + reference pairs; ${found.markersMatched} citations linked, ${found.markersMissed} could not be linked.` +
+      (found.pairs.length > MAX_CITATIONS_PER_DRAFT ? ` Only the first ${MAX_CITATIONS_PER_DRAFT} would be checked.` : ""),
+  );
+  const every = showAll ? 1 : Math.max(1, Math.floor(found.pairs.length / 12));
+  found.pairs.forEach((p, i) => {
+    if (i % every !== 0) return;
+    console.log(`\n#${i + 1} [p${p.page}] marker ${p.marker}`);
+    console.log(`   sentence:  ${short(p.sentence, 400)}`);
+    console.log(`   reference: ${p.referenceIndex}. ${short(text.references[p.referenceIndex - 1].raw, 200)}`);
+  });
+}

@@ -72,6 +72,57 @@ export interface Draft {
      * @nullable
      */
   fileDeletedAt: string | null;
+  /**
+     * Citing sentence and reference pairs found in the draft. Null until the check has run.
+     * @nullable
+     */
+  citationsFound: number | null;
+  /**
+     * How many of those are checked. At most 150 per draft.
+     * @nullable
+     */
+  citationsChecked: number | null;
+  /**
+     * Citations seen in the text that could not be linked to an entry of the reference list.
+     * @nullable
+     */
+  citationMarkersMissed: number | null;
+}
+
+/**
+ * @nullable
+ */
+export type CitationLabel = typeof CitationLabel[keyof typeof CitationLabel] | null;
+
+
+export const CitationLabel = {
+  exact_passage: 'exact_passage',
+  citation_not_supported: 'citation_not_supported',
+  couldnt_check: 'couldnt_check',
+} as const;
+
+export interface Citation {
+  id: number;
+  /** @nullable */
+  position: number | null;
+  /** @nullable */
+  page: number | null;
+  citingSentence: string;
+  /**
+     * Position of the cited entry in the draft's reference list, starting at 1
+     * @nullable
+     */
+  referenceIndex: number | null;
+  /** @nullable */
+  referenceText: string | null;
+  /** @nullable */
+  referenceTitle: string | null;
+  /** @nullable */
+  doi: string | null;
+  /** @nullable */
+  arxivId: string | null;
+  /** @nullable */
+  label: CitationLabel;
 }
 
 export interface DraftUploadRequest {

@@ -279,6 +279,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /drafts/{id}/citations:
+    get:
+      operationId: listDraftCitations
+      tags: [drafts]
+      summary: Citations found in one of the signed-in user's drafts
+      description: One row per citing sentence and cited reference, in the order they appear in the draft.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The citations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Citation"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Draft not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /me/consent:
     get:
       operationId: getConsent
@@ -554,7 +587,7 @@ components:
       enum: [uploaded, checking, done, failed]
     Draft:
       type: object
-      required: [id, filename, status, createdAt, deleteAfter, errorMessage, fileDeletedAt]
+      required: [id, filename, status, createdAt, deleteAfter, errorMessage, fileDeletedAt, citationsFound, citationsChecked, citationMarkersMissed]
       properties:
         id:
           type: integer
@@ -576,6 +609,41 @@ components:
           type: ["string", "null"]
           format: date-time
           description: When the uploaded file was deleted. Null while it still exists.
+        citationsFound:
+          type: ["integer", "null"]
+          description: Citing sentence and reference pairs found in the draft. Null until the check has run.
+        citationsChecked:
+          type: ["integer", "null"]
+          description: How many of those are checked. At most 150 per draft.
+        citationMarkersMissed:
+          type: ["integer", "null"]
+          description: Citations seen in the text that could not be linked to an entry of the reference list.
+    Citation:
+      type: object
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, label]
+      properties:
+        id:
+          type: integer
+        position:
+          type: ["integer", "null"]
+        page:
+          type: ["integer", "null"]
+        citingSentence:
+          type: string
+        referenceIndex:
+          type: ["integer", "null"]
+          description: Position of the cited entry in the draft's reference list, starting at 1
+        referenceText:
+          type: ["string", "null"]
+        referenceTitle:
+          type: ["string", "null"]
+        doi:
+          type: ["string", "null"]
+        arxivId:
+          type: ["string", "null"]
+        label:
+          type: ["string", "null"]
+          enum: [exact_passage, citation_not_supported, couldnt_check, null]
     DraftUploadRequest:
       type: object
       required: [filename, sizeBytes, contentType]
