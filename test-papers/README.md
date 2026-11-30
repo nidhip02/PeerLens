@@ -16,4 +16,4 @@ These files are not confidential and contain no real draft text.
   4. `[4]` scope: a single 20-layer net on CIFAR-10 instead of an ensemble on ImageNet.
   5. `[5]` strength of wording: "eliminates the need for Dropout in all cases".
 - Expected: none of the five changed sentences is labelled "Exact passage".
-- From the Shell: `pnpm --filter @workspace/api-server run extract test-papers/planted-errors-test.pdf --no-llm --exists --sources --passages=10 --judge`
+- From the Shell: `pnpm --filter @workspace/api-server run extract ../../test-papers/planted-errors-test.pdf --no-llm --exists --sources --passages=10 --judge`

@@ -4,4 +4,4 @@
 - [PDF extraction tuning](pdf-extraction-tuning.md) — tuned on public papers only; weak spots for drafts and for stored source text; LLM title accuracy unmeasured.
 - [Catalogue lookups](catalogue-lookups.md) — Crossref 429s above ~2 req/s; OpenAlex ~100 searches/day keyless but single-work lookups are free; no DOI filter batching.
 - [LLM provider limits](llm-provider-limits.md) — Groq free tier models and caps; only two model families there; how to spot a placeholder key.
-- [Judge panel findings](judge-panel-findings.md) — first real runs: truncated citing sentence caused a false Exact passage; background citations over-flagged as not supported.
+- [Judge panel findings](judge-panel-findings.md) — first real runs: truncated citing sentence caused a false Exact passage; background citations over-flagged even after prompt tightening (same-family judges form the majority).

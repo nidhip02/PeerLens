@@ -20,8 +20,10 @@ Compare carefully:
 
 Verdicts:
 - "matches": the passage clearly states everything the sentence claims about this source.
-- "mismatch": the passage clearly contradicts the sentence, or clearly states something different in number, scope or strength.
-- "unclear": anything else. If the passage does not clearly say what the sentence claims, if it is only on the same topic, if you would need to read more of the source, or if you are not sure, answer "unclear". Never guess "matches".
+- "mismatch": the passage speaks about the same specific point as the sentence and says something different: another number, a narrower or wider scope, a different population or setting, or weaker wording than the sentence uses. You must be able to point to the words in the passage that differ from the sentence.
+- "unclear": anything else. If the passage is silent about the claim, is only on the same topic, does not state a general or background claim the sentence makes ("X is widely used", "many works have studied Y"), if you would need to read more of the source, or if you are not sure, answer "unclear". A passage that merely does not say something is "unclear", not "mismatch". Never guess "matches".
+
+Use the mismatch type "not mentioned" only when the passage describes the very same result or statement as the sentence and a specific detail the sentence adds to it is absent there.
 
 If the citing sentence cites several sources, judge only what it says about this one.
 Use only the passage. Do not use what you know about the source from elsewhere.
