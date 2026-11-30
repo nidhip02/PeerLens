@@ -9,3 +9,11 @@ Groq's published free-tier limits, re-read on 2026-11-30 (console.groq.com/docs/
 **How to apply:** keep requests per citation small and bounded; process citations one after another; re-read the limits page before choosing a model name, because the list changes. Groq alone offers only two model families, so a third judge from a different family needs a second provider.
 
 A real Groq key starts with `gsk_` and is about 56 characters. On 2026-11-30 the stored `LLM_API_KEY` was 11 characters and Groq answered 401; check the key's shape (never its value) before debugging "the AI model could not be asked".
+
+## Other providers checked for a third judge (2026-11-30)
+The user's rule is that drafts are never used for training, so a free tier that trains on inputs is out.
+- Google Gemini API free tier: pricing page says content is "used to improve our products" on the free tier (not on paid). Not usable for draft text.
+- Mistral API: inputs may be used for training by default, but there is an opt-out toggle in the Admin panel ("Data usage for improving our services"); separate from the Vibe toggle. Usable only after the user turns it off. Free-plan limits are shown only inside the account (admin.mistral.ai/plateforme/limits).
+- Cerebras: no permanent free tier ($5 credits, 30 days) and it serves the same model families as Groq, so no extra diversity.
+- Groq: does not retain inference inputs by default; Zero Data Retention can be switched on in Data Controls.
+**How to apply:** re-read the provider's own data-use page before sending draft text to any new AI service.
