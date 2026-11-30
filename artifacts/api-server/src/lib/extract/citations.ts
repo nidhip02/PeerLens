@@ -62,6 +62,9 @@ export function splitSentences(text: string): string[] {
     if (ch !== "." && ch !== "!" && ch !== "?") continue;
     // Not inside brackets: "(see Smith et al. 2020)" stays in one piece.
     if (depth > 0) continue;
+    // A decimal point, as in "28.4 BLEU", is not a full stop. (Without this,
+    // the ".4" would be taken for a footnote number after a full stop.)
+    if (ch === "." && /\d/.test(text[i - 1] ?? "") && /\d/.test(text[i + 1] ?? "")) continue;
 
     // Closing quotes or brackets belong to the sentence that is ending.
     let end = i + 1;

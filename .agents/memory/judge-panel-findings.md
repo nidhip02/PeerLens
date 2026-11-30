@@ -1,0 +1,11 @@
+---
+name: Judge panel findings
+description: What the first real-model runs of passage finding + three judges showed, and which failure upstream produced a false "Exact passage"
+---
+First real runs (2026-11-30, Groq: gpt-oss-120b, qwen3.8-27b, gpt-oss-20b):
+
+- A false "Exact passage" on a planted error came from upstream, not from the judges: the citing sentence had been cut at a decimal point ("28." | "4 BLEU …"), so the judges saw a fragment without the wrong number and all agreed. **How to apply:** when a planted error passes, first look at the exact citing sentence the judges received; anything that shortens or truncates the sentence removes the claim being checked.
+- Planted errors in numbers or scope mostly end as "Couldn't check" because the passage finder returns no passage (the source has no sentence saying the wrong thing). Only overstated wording reached the judges as a mismatch.
+- General background citations ("X has become established [3, 5, 7]") in a real paper came out "Citation not supported" for 8 of 10: the judges read "the passage does not state this broad claim" as a mismatch instead of "unclear". Open question for the user whether such cases should be "Couldn't check"; not changed without their decision, since the prompt wording is theirs.
+- qwen sometimes returns an unusable answer (counted as unclear); the three models rarely differ on verdict but often on mismatch type.
+- Passages can skip a displayed equation inside a sentence (the stored text leaves equations out), so an independent word-for-word search in the PDF can miss them even though every word is the source's.

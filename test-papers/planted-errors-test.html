@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page { size: Letter; margin: 1in; }
+body { font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.35; }
+h1 { font-size: 17pt; text-align: center; margin-bottom: 4pt; }
+.authors { text-align: center; margin-bottom: 14pt; }
+h2 { font-size: 12.5pt; margin: 14pt 0 5pt; }
+p { text-align: justify; margin: 0 0 7pt; }
+.refs p { font-size: 10pt; }
+</style></head><body>
+<h1>A Short Survey of Building Blocks for Deep Sequence and Vision Models</h1>
+<div class="authors">Test Author<br>PeerLens test paper (made up, not confidential)</div>
+<h2>Abstract</h2>
+<p>This made-up paper exists only to test a citation checker. It summarises five well-known results in deep learning. Half of the sentences that cite a source repeat what the source says, and the other half were changed on purpose so that a number, the scope or the strength of the wording no longer agrees with the source.</p>
+<h2>1 Introduction</h2>
+<p>Deep learning systems are assembled from a small number of reusable ideas. In this survey we look at an architecture for sequences, an optimizer, a pre-trained language model, a very deep image classifier and a normalization layer. We describe each idea in a few sentences and report the headline result of the paper that introduced it. The purpose of the text is practical, so we keep the descriptions short and refer the reader to the original papers for details.</p>
+<h2>2 Results reported as in the sources</h2>
+<p>The Transformer is a sequence model that relies on attention and does not use recurrence. The Transformer achieves 28.4 BLEU on the WMT 2014 English-to-German translation task [1]. This result made attention-only models the default choice for translation in the following years.</p>
+<p>Training such models requires a robust optimizer. Adam is a method for first-order gradient-based optimization of stochastic objective functions, based on adaptive estimates of lower-order moments [2]. It is simple to implement and has small memory requirements, which explains much of its popularity.</p>
+<p>Pre-training on unlabeled text changed how language understanding systems are built. BERT pushes the GLUE score to 80.5%, which is a 7.7% point absolute improvement [3]. Fine-tuning then needs only one additional output layer for many tasks.</p>
+<p>In computer vision, depth became practical through shortcut connections. An ensemble of residual nets achieves 3.57% error on the ImageNet test set [4]. The same idea was later adopted in most architectures, including those for sequences.</p>
+<p>Normalization layers make optimization easier in deep networks. Batch Normalization allows the use of much higher learning rates and less careful initialization [5]. It is applied to each training mini-batch and adds little cost.</p>
+<h2>3 Further remarks</h2>
+<p>We now repeat the five results in a slightly different form for the convenience of the reader. On the WMT 2014 English-to-German translation task the Transformer reaches 41.8 BLEU with a single model [1]. Translation quality has continued to improve since then with larger models and more data.</p>
+<p>Optimizers are often compared across many problems. Adam has been proven to converge faster than every other optimizer on all optimization problems [2]. Practitioners nevertheless continue to tune learning rates by hand for each new task.</p>
+<p>Benchmarks summarise progress in language understanding with a single number. BERT pushes the GLUE score to 90.5%, which is a 17.7% point absolute improvement [3]. Later models reported further gains on the same benchmark.</p>
+<p>Results for image classifiers depend strongly on the dataset. A single residual net with 20 layers achieves 3.57% error on the CIFAR-10 test set [4]. Smaller datasets usually require stronger regularization than larger ones.</p>
+<p>Regularization and normalization interact in ways that are not fully understood. Batch Normalization eliminates the need for Dropout in all cases and for every architecture [5]. Many current models combine several such techniques.</p>
+<h2>4 Conclusion</h2>
+<p>We summarised five building blocks of modern deep learning systems and the headline results of the papers that introduced them. The survey is intentionally short. Readers should consult the original papers before relying on any of the numbers given here.</p>
+<h2>References</h2>
+<div class="refs">
+<p>[1] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin. Attention is all you need. arXiv preprint arXiv:1706.03762, 2017.</p>
+<p>[2] Diederik P. Kingma and Jimmy Ba. Adam: A method for stochastic optimization. arXiv preprint arXiv:1412.6980, 2014.</p>
+<p>[3] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. BERT: Pre-training of deep bidirectional transformers for language understanding. arXiv preprint arXiv:1810.04805, 2018.</p>
+<p>[4] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. arXiv preprint arXiv:1512.03385, 2015.</p>
+<p>[5] Sergey Ioffe and Christian Szegedy. Batch normalization: Accelerating deep network training by reducing internal covariate shift. arXiv preprint arXiv:1502.03167, 2015.</p>
+</div></body></html>
