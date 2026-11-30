@@ -658,7 +658,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound]
+      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules]
       properties:
         id:
           type: integer
@@ -710,7 +710,23 @@ components:
           enum: [exact_passage, citation_not_supported, couldnt_check, null]
         explanation:
           type: ["string", "null"]
-          description: Why the citation has its label. Never quotes the draft.
+          description: Why the citation has its label. For the rule "mismatch" it is a judge's sentence; it is replaced by a general sentence once the draft is more than 24 hours old.
+        labelRule:
+          type: ["string", "null"]
+          enum: [retracted, not_found, no_source, no_passage, not_judged, mismatch, match, unsure, null]
+          description: Which rule decided the label
+        mismatchType:
+          type: ["string", "null"]
+          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, null]
+        judgeAnswers:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/JudgeAnswer"
+          description: Every AI judge's answer. One entry when judge 1 said unclear, otherwise three. Null when the judges were not asked.
+        judgeRules:
+          oneOf:
+            - $ref: "#/components/schemas/JudgeRules"
+            - type: "null"
         fullTextStatus:
           $ref: "#/components/schemas/FullTextStatus"
         passage:
@@ -727,6 +743,38 @@ components:
         passageRound:
           type: ["integer", "null"]
           description: 1 when found on the first try, 2 when found after the search questions
+    JudgeAnswer:
+      type: object
+      required: [judge, model, verdict, mismatchType, explanation, confidence, problem]
+      properties:
+        judge:
+          type: integer
+        model:
+          type: ["string", "null"]
+        verdict:
+          type: string
+          enum: [matches, mismatch, unclear]
+        mismatchType:
+          type: ["string", "null"]
+          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, null]
+        explanation:
+          type: ["string", "null"]
+          description: The judge's one-sentence reason. Null once the draft is more than 24 hours old.
+        confidence:
+          type: ["number", "null"]
+        problem:
+          type: ["string", "null"]
+          enum: [invalid_answer, no_answer, not_set_up, null]
+          description: Why the vote counts as unclear without a usable answer
+    JudgeRules:
+      type: object
+      required: [exactPassageRule, mismatchMinConfidence]
+      properties:
+        exactPassageRule:
+          type: string
+          enum: [unanimous, majority]
+        mismatchMinConfidence:
+          type: number
     FullTextStatus:
       type: ["string", "null"]
       enum: [stored, no_open_version, fetch_failed, null]

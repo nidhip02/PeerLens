@@ -45,6 +45,14 @@ function Blocks({ blocks, showKind }: { blocks: ExtractedBlock[]; showKind?: boo
   );
 }
 
+const LABEL_TEXT = { exact_passage: "Exact passage", citation_not_supported: "Citation not supported", couldnt_check: "Couldn't check" } as const;
+const VERDICT_TEXT = { matches: "matches", mismatch: "mismatch", unclear: "unclear" } as const;
+const PROBLEM_TEXT = {
+  invalid_answer: "answer was not in the form asked for, counted as unclear",
+  no_answer: "no answer in time, counted as unclear",
+  not_set_up: "no model set for this judge, counted as unclear",
+} as const;
+
 // The citations table: one row per citing sentence and cited reference.
 function Citations({ draft }: { draft: Draft }) {
   const q = useListDraftCitations(draft.id, { query: { queryKey: getListDraftCitationsQueryKey(draft.id), retry: false } });
@@ -62,6 +70,11 @@ function Citations({ draft }: { draft: Draft }) {
       <p className="mt-1 text-sm text-muted-foreground" data-testid="text-passages-summary">
         Passages: {q.data.filter((c) => c.passageRound === 1).length} found in round 1, {q.data.filter((c) => c.passageRound === 2).length} in round 2,{" "}
         {q.data.filter((c) => c.fullTextStatus === "stored" && !c.passage && c.label === "couldnt_check").length} not found or not finished.
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground" data-testid="text-labels-summary">
+        Labels: {q.data.filter((c) => c.label === "exact_passage").length} Exact passage, {q.data.filter((c) => c.label === "citation_not_supported").length}{" "}
+        Citation not supported, {q.data.filter((c) => c.label === "couldnt_check").length} Couldn't check. The judges disagreed on{" "}
+        {q.data.filter((c) => c.judgeAnswers?.length === 3 && new Set(c.judgeAnswers.map((j) => j.verdict)).size > 1).length} citations.
       </p>
       {q.data.length > 0 && (
         <ol className="mt-3 divide-y divide-border border-y border-border">
@@ -93,12 +106,19 @@ function Citations({ draft }: { draft: Draft }) {
                     citedByCount={c.citedByCount}
                   />
                 )}
-                {c.label === "couldnt_check" ? (
-                  <p className="mt-3 border-l-2 border-foreground/30 pl-3 text-sm" data-testid={"text-citation-label-" + c.id}>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.08em]">Couldn't check</span>
+                {c.label && (
+                  <p
+                    className={"mt-3 border-l-2 pl-3 text-sm " + (c.label === "citation_not_supported" ? "border-destructive" : "border-foreground/30")}
+                    data-testid={"text-citation-label-" + c.id}
+                  >
+                    <span className={"font-mono text-[11px] uppercase tracking-[0.08em] " + (c.label === "citation_not_supported" ? "text-destructive" : "")}>
+                      {LABEL_TEXT[c.label]}
+                      {c.mismatchType ? " · " + c.mismatchType : ""}
+                    </span>
                     {c.explanation ? <span className="block text-muted-foreground">{c.explanation}</span> : null}
                   </p>
-                ) : c.passage ? (
+                )}
+                {c.passage && (
                   <figure className="mt-3 border-l-2 border-primary/50 pl-3" data-testid={"text-citation-passage-" + c.id}>
                     <figcaption className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                       Passage in the source · {c.passageLocation} · {c.passageSentenceIds?.join(", ")} · found in round {c.passageRound}
@@ -107,14 +127,31 @@ function Citations({ draft }: { draft: Draft }) {
                     {c.passage.split(" […] ").map((piece, i) => (
                       <blockquote key={i} className="mt-1 break-words font-serif text-sm text-foreground">“{piece}”</blockquote>
                     ))}
-                    <p className="mt-1 text-xs text-muted-foreground">Word for word from the source. Whether it supports the sentence is not judged yet.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Word for word from the source.</p>
                   </figure>
-                ) : c.fullTextStatus === "stored" ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    <span className="font-mono uppercase tracking-[0.08em] text-foreground">Full text · </span>Stored. No passage looked for (the AI model is
-                    not set up).
-                  </p>
-                ) : null}
+                )}
+                {c.judgeAnswers && (
+                  <div className="mt-3 text-xs" data-testid={"text-citation-judges-" + c.id}>
+                    <p className="font-mono uppercase tracking-[0.08em] text-muted-foreground">
+                      AI judges
+                      {c.judgeRules ? ` · rule: ${c.judgeRules.exactPassageRule}, mismatch confidence at least ${c.judgeRules.mismatchMinConfidence}` : ""}
+                    </p>
+                    <ul className="mt-1 space-y-1">
+                      {c.judgeAnswers.map((j) => (
+                        <li key={j.judge} className="break-words">
+                          <span className="text-foreground">
+                            Judge {j.judge} ({j.model ?? "no model set"}): {VERDICT_TEXT[j.verdict]}
+                            {j.mismatchType ? `, ${j.mismatchType}` : ""}
+                            {j.confidence !== null ? `, confidence ${j.confidence.toFixed(2)}` : ""}
+                          </span>
+                          {j.problem ? <span className="text-muted-foreground"> · {PROBLEM_TEXT[j.problem]}</span> : null}
+                          {j.explanation ? <span className="block text-muted-foreground">{j.explanation}</span> : null}
+                        </li>
+                      ))}
+                      {c.judgeAnswers.length === 1 && <li className="text-muted-foreground">Judges 2 and 3 were not asked, because judge 1 was not sure.</li>}
+                    </ul>
+                  </div>
+                )}
               </div>
             </li>
           ))}

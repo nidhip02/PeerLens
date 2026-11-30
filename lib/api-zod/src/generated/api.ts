@@ -228,7 +228,22 @@ export const ListDraftCitationsResponseItem = zod.object({
   "sourceVenue": zod.string().nullable(),
   "citedByCount": zod.int().nullable().describe('From OpenAlex'),
   "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable(),
-  "explanation": zod.string().nullable().describe('Why the citation has its label. Never quotes the draft.'),
+  "explanation": zod.string().nullable().describe('Why the citation has its label. For the rule "mismatch" it is a judge\'s sentence; it is replaced by a general sentence once the draft is more than 24 hours old.'),
+  "labelRule": zod.union([zod.literal('retracted'),zod.literal('not_found'),zod.literal('no_source'),zod.literal('no_passage'),zod.literal('not_judged'),zod.literal('mismatch'),zod.literal('match'),zod.literal('unsure'),zod.literal(null)]).nullable().describe('Which rule decided the label'),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "judgeAnswers": zod.array(zod.object({
+  "judge": zod.int(),
+  "model": zod.string().nullable(),
+  "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
+  "confidence": zod.number().nullable(),
+  "problem": zod.union([zod.literal('invalid_answer'),zod.literal('no_answer'),zod.literal('not_set_up'),zod.literal(null)]).nullable().describe('Why the vote counts as unclear without a usable answer')
+})).nullable().describe('Every AI judge\'s answer. One entry when judge 1 said unclear, otherwise three. Null when the judges were not asked.'),
+  "judgeRules": zod.union([zod.object({
+  "exactPassageRule": zod.enum(['unanimous', 'majority']),
+  "mismatchMinConfidence": zod.number()
+}),zod.null()]),
   "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.'),
   "passage": zod.string().nullable().describe('Word for word from the source. Pieces that are not next to each other are separated by " […] ".'),
   "passageLocation": zod.string().nullable().describe('Page of the source, such as "Page 4"'),

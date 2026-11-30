@@ -127,6 +127,38 @@ export const CitationLabel = {
 } as const;
 
 /**
+ * Which rule decided the label
+ * @nullable
+ */
+export type CitationLabelRule = typeof CitationLabelRule[keyof typeof CitationLabelRule] | null;
+
+
+export const CitationLabelRule = {
+  retracted: 'retracted',
+  not_found: 'not_found',
+  no_source: 'no_source',
+  no_passage: 'no_passage',
+  not_judged: 'not_judged',
+  mismatch: 'mismatch',
+  match: 'match',
+  unsure: 'unsure',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CitationMismatchType = typeof CitationMismatchType[keyof typeof CitationMismatchType] | null;
+
+
+export const CitationMismatchType = {
+  number: 'number',
+  scope: 'scope',
+  strength_of_wording: 'strength of wording',
+  wrong_population_or_setting: 'wrong population or setting',
+  not_mentioned: 'not mentioned',
+} as const;
+
+/**
  * retracted, has_notice (a correction or expression of concern) or none_found. Null when no catalogue could be asked.
  * @nullable
  */
@@ -178,6 +210,76 @@ export const SourceType = {
   news: 'news',
   other: 'other',
 } as const;
+
+export type JudgeAnswerVerdict = typeof JudgeAnswerVerdict[keyof typeof JudgeAnswerVerdict];
+
+
+export const JudgeAnswerVerdict = {
+  matches: 'matches',
+  mismatch: 'mismatch',
+  unclear: 'unclear',
+} as const;
+
+/**
+ * @nullable
+ */
+export type JudgeAnswerMismatchType = typeof JudgeAnswerMismatchType[keyof typeof JudgeAnswerMismatchType] | null;
+
+
+export const JudgeAnswerMismatchType = {
+  number: 'number',
+  scope: 'scope',
+  strength_of_wording: 'strength of wording',
+  wrong_population_or_setting: 'wrong population or setting',
+  not_mentioned: 'not mentioned',
+} as const;
+
+/**
+ * Why the vote counts as unclear without a usable answer
+ * @nullable
+ */
+export type JudgeAnswerProblem = typeof JudgeAnswerProblem[keyof typeof JudgeAnswerProblem] | null;
+
+
+export const JudgeAnswerProblem = {
+  invalid_answer: 'invalid_answer',
+  no_answer: 'no_answer',
+  not_set_up: 'not_set_up',
+} as const;
+
+export interface JudgeAnswer {
+  judge: number;
+  /** @nullable */
+  model: string | null;
+  verdict: JudgeAnswerVerdict;
+  /** @nullable */
+  mismatchType: JudgeAnswerMismatchType;
+  /**
+     * The judge's one-sentence reason. Null once the draft is more than 24 hours old.
+     * @nullable
+     */
+  explanation: string | null;
+  /** @nullable */
+  confidence: number | null;
+  /**
+     * Why the vote counts as unclear without a usable answer
+     * @nullable
+     */
+  problem: JudgeAnswerProblem;
+}
+
+export type JudgeRulesExactPassageRule = typeof JudgeRulesExactPassageRule[keyof typeof JudgeRulesExactPassageRule];
+
+
+export const JudgeRulesExactPassageRule = {
+  unanimous: 'unanimous',
+  majority: 'majority',
+} as const;
+
+export interface JudgeRules {
+  exactPassageRule: JudgeRulesExactPassageRule;
+  mismatchMinConfidence: number;
+}
 
 /**
  * stored (the source's open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.
@@ -244,10 +346,23 @@ export interface Citation {
   /** @nullable */
   label: CitationLabel;
   /**
-     * Why the citation has its label. Never quotes the draft.
+     * Why the citation has its label. For the rule "mismatch" it is a judge's sentence; it is replaced by a general sentence once the draft is more than 24 hours old.
      * @nullable
      */
   explanation: string | null;
+  /**
+     * Which rule decided the label
+     * @nullable
+     */
+  labelRule: CitationLabelRule;
+  /** @nullable */
+  mismatchType: CitationMismatchType;
+  /**
+     * Every AI judge's answer. One entry when judge 1 said unclear, otherwise three. Null when the judges were not asked.
+     * @nullable
+     */
+  judgeAnswers: JudgeAnswer[] | null;
+  judgeRules: JudgeRules | null;
   fullTextStatus: FullTextStatus | null;
   /**
      * Word for word from the source. Pieces that are not next to each other are separated by " […] ".

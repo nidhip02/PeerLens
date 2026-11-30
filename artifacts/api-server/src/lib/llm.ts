@@ -1,5 +1,6 @@
 // Talks to the AI model through any OpenAI-compatible API (Groq is one).
-// Settings come from three secrets: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL.
+// The main model's settings: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL. The judges
+// of step 7 have their own settings (lib/judges/config.ts).
 //
 // Nothing sent to or received from the model is ever logged.
 
@@ -10,12 +11,23 @@ export class LlmRequestError extends Error {
   }
 }
 
-function settings() {
+export interface LlmProvider {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+function settings(): LlmProvider | null {
   const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/+$/, "");
   const apiKey = process.env.LLM_API_KEY?.trim();
   const model = process.env.LLM_MODEL?.trim();
   if (!baseUrl || !apiKey || !model) return null;
   return { baseUrl, apiKey, model };
+}
+
+// The main model: reads reference lists and finds passages.
+export function mainProvider(): LlmProvider | null {
+  return settings();
 }
 
 export function llmConfigured(): boolean {
@@ -25,15 +37,21 @@ export function llmConfigured(): boolean {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Some OpenAI-compatible servers do not know the "JSON only" switch. If one
-// rejects it, stop sending it; the prompt asks for JSON only as well.
-let jsonModeSupported = true;
+// rejects it, stop sending it to that model; the prompt asks for JSON only
+// as well.
+const noJsonMode = new Set<string>();
 
-// Sends one question and returns the model's answer as text.
-// Temperature 0: the same input should give the same answer.
+// Sends one question to the main model and returns its answer as text.
 export async function askForJson(system: string, user: string): Promise<string> {
   const config = settings();
   if (!config) throw new LlmNotConfiguredError();
+  return askProvider(config, system, user);
+}
 
+// Sends one question to a model and returns its answer as text.
+// Temperature 0: the same input should give the same answer.
+export async function askProvider(config: LlmProvider, system: string, user: string, timeoutMs = 60_000): Promise<string> {
+  const key = config.baseUrl + " " + config.model;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
@@ -47,9 +65,9 @@ export async function askForJson(system: string, user: string): Promise<string> 
             { role: "system", content: system },
             { role: "user", content: user },
           ],
-          ...(jsonModeSupported ? { response_format: { type: "json_object" } } : {}),
+          ...(noJsonMode.has(key) ? {} : { response_format: { type: "json_object" } }),
         }),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       // Network problem or timeout.
@@ -67,10 +85,10 @@ export async function askForJson(system: string, user: string): Promise<string> 
     // Empty the reply without reading it into a log.
     await response.text().catch(() => "");
 
-    if (response.status === 400 && jsonModeSupported) {
+    if (response.status === 400 && !noJsonMode.has(key)) {
       // Either the switch is unknown, or the model's answer was not valid
       // JSON (Groq reports that as 400). Try once more without the switch.
-      jsonModeSupported = false;
+      noJsonMode.add(key);
       if (attempt >= 2) throw new LlmRequestError(400);
       continue;
     }

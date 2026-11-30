@@ -114,6 +114,10 @@ router.get("/drafts/:id/citations", async (req, res) => {
       passageLocation: citationsTable.passageLocation,
       passageSentenceIds: citationsTable.passageSentenceIds,
       passageRound: citationsTable.passageRound,
+      labelRule: citationsTable.labelRule,
+      mismatchType: citationsTable.mismatchType,
+      judgeAnswers: citationsTable.judgeAnswers,
+      judgeRules: citationsTable.judgeRules,
     })
     .from(citationsTable)
     .where(eq(citationsTable.draftId, draft.id))

@@ -2,6 +2,7 @@ import { citationsTable, db, draftExtractionsTable, draftsTable, pendingUploadsT
 import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { CHECK_ERRORS } from "./checkJob";
 import { deleteStoredFile } from "./draftFiles";
+import { EXPLANATIONS } from "./judges";
 import { logger } from "./logger";
 
 const HOUR = 60 * 60 * 1000;
@@ -58,8 +59,35 @@ export async function runCleanup(): Promise<CleanupResult> {
     logger.error("could not delete extracted text");
   }
 
-  // Citing sentences are draft text too. Only the sentence is removed.
+  // A judge's explanation can repeat words of the draft. Remove the judges'
+  // sentences, and replace the explanation where it is a judge's sentence.
+  // Verdicts, mismatch types and confidences are kept. This runs before the
+  // citing sentence is removed, which marks a row as cleaned.
+  let judgeSentencesGone = true;
   try {
+    const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
+    const rows = await db
+      .select({ id: citationsTable.id, labelRule: citationsTable.labelRule, judgeAnswers: citationsTable.judgeAnswers })
+      .from(citationsTable)
+      .where(and(inArray(citationsTable.draftId, expiredIds), isNotNull(citationsTable.citingSentence), isNotNull(citationsTable.judgeAnswers)));
+    for (const row of rows) {
+      await db
+        .update(citationsTable)
+        .set({
+          judgeAnswers: (row.judgeAnswers ?? []).map((answer) => ({ ...answer, explanation: null })),
+          ...(row.labelRule === "mismatch" ? { explanation: EXPLANATIONS.mismatchAfterDeletion } : {}),
+        })
+        .where(eq(citationsTable.id, row.id));
+    }
+  } catch {
+    logger.error("could not delete judge explanations");
+    judgeSentencesGone = false;
+  }
+
+  // Citing sentences are draft text too. Only the sentence is removed. Not
+  // done if the step above failed: the sentence marks a row as not yet
+  // cleaned, so the next run tries both again.
+  if (judgeSentencesGone) try {
     const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
     const blanked = await db
       .update(citationsTable)

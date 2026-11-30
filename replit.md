@@ -38,7 +38,7 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 4 of the check (text extraction, finding citations, checking that references exist, trust signals of the sources) are built; citations are not labelled yet.
+- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 7 of the check are built (see the sections below); the results page for users is still a placeholder, results are visible on the admin page.
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 
@@ -129,3 +129,16 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - No passage after 2 rounds: label `couldnt_check`, explanation "We couldn't find the part of the source this sentence relies on." (user's sentence). AI service unreachable: `couldnt_check` with `PASSAGE_ERROR_EXPLANATION`. A found passage gets no label yet; judging it is a later step.
 - The search questions come from draft text: they are never stored or logged.
 - From the Shell: add `--exists --sources --passages=10` to the extract command (`--retrieval-only` shows the search results without asking the AI model).
+
+## Deciding the label with three AI judges (step 7)
+- Code in `artifacts/api-server/src/lib/judges/`. Runs after step 6. Every citation row now gets one of the three labels; no other label may ever be created.
+- User's rule: a wrong "looks fine" is much worse than a missed problem, so anything unsure is `couldnt_check`.
+- Judges: judge 1 = `LLM_MODEL` (`LLM_BASE_URL`, `LLM_API_KEY`); judges 2 and 3 = `LLM_MODEL_2` / `LLM_MODEL_3` with `LLM_BASE_URL_n` and `LLM_API_KEY_n`. If a base URL or key is missing, the judge uses judge 1's provider with its own model name. A judge with no model name votes "unclear".
+- All judges get the same instructions (`panel.ts`, temperature 0) and return `{ verdict, mismatch_type, explanation, confidence }`. An answer that is not valid, or that does not arrive in time, counts as "unclear".
+- Cost: judge 1 is asked first; if it says "unclear" the others are not asked. Judges are not asked at all when the source is retracted or there is no passage.
+- The label is decided in code (`decide.ts`), in this order: 1 source retracted → not supported; 2 paper-like reference not found → not supported; 3 no source text or no passage → couldn't check; 4 at least 2 judges say "mismatch" with average confidence ≥ 0.8 → not supported, with the most common mismatch type and judge 1's sentence (or the next mismatch judge's); 5 all 3 judges say "matches" → exact passage; 6 everything else → couldn't check.
+- The two values to compare in tests are settings, not code: `JUDGE_EXACT_PASSAGE_RULE` (`unanimous`, the default, or `majority`) and `JUDGE_MISMATCH_MIN_CONFIDENCE` (default 0.8). The values used are saved on each row (`judge_rules`).
+- Saved on the citation: `label`, `explanation`, `label_rule` (which rule decided), `mismatch_type`, `judge_answers` (every judge's answer).
+- A judge's sentence can repeat words of the draft. The cleanup therefore removes the judges' sentences at 24 hours and replaces the explanation of "mismatch" rows with a general sentence; verdicts, types and confidences stay. Judge input and output are never logged.
+- The citing sentence and the passage are sent to every judge's provider.
+- From the Shell: add `--judge` after `--passages=10` on the extract command.

@@ -11,6 +11,40 @@ export const CITATION_LABELS = [
 ] as const;
 export type CitationLabel = (typeof CITATION_LABELS)[number];
 
+// What kind of difference the judges saw between sentence and passage.
+export const MISMATCH_TYPES = ["number", "scope", "strength of wording", "wrong population or setting", "not mentioned"] as const;
+export type MismatchType = (typeof MISMATCH_TYPES)[number];
+
+// Which rule of the judging step decided the label.
+export const LABEL_RULES = [
+  "retracted", // the source was retracted
+  "not_found", // a paper-like reference that no catalogue knows
+  "no_source", // no source text to compare with
+  "no_passage", // source text, but no passage found in it
+  "not_judged", // a passage, but the judges could not be asked
+  "mismatch", // at least 2 judges saw a mismatch and were sure enough
+  "match", // the judges agreed that the passage says what the sentence claims
+  "unsure", // everything else
+] as const;
+export type LabelRule = (typeof LABEL_RULES)[number];
+
+// One AI judge's answer about one citation.
+export interface JudgeAnswer {
+  // 1, 2 or 3.
+  judge: number;
+  model: string | null;
+  verdict: "matches" | "mismatch" | "unclear";
+  mismatchType: MismatchType | null;
+  // The judge's one-sentence reason. It can repeat words of the draft, so
+  // the cleanup sets it to null once the draft is past its 24 hours.
+  explanation: string | null;
+  confidence: number | null;
+  // Why the vote was counted as "unclear" without a usable answer:
+  // "invalid_answer" (not the JSON asked for), "no_answer" (timed out or
+  // refused), "not_set_up" (no model name for this judge). Null otherwise.
+  problem: "invalid_answer" | "no_answer" | "not_set_up" | null;
+}
+
 // One row per citing sentence + cited reference. A sentence that cites three
 // references has three rows. Rows are deleted with their draft.
 export const citationsTable = pgTable(
@@ -69,7 +103,18 @@ export const citationsTable = pgTable(
     // because they do not exist or were not among the sentences it was shown.
     passageIdsRejected: integer("passage_ids_rejected"),
     label: text("label", { enum: CITATION_LABELS }),
+    // Why the citation has its label. For the rule "mismatch" this is a
+    // judge's sentence, which can repeat words of the draft: the cleanup
+    // replaces it once the draft is past its 24 hours.
     explanation: text("explanation"),
+    labelRule: text("label_rule", { enum: LABEL_RULES }),
+    mismatchType: text("mismatch_type", { enum: MISMATCH_TYPES }),
+    // Every judge's answer. One entry when judge 1 said "unclear" (the
+    // others are then not asked), otherwise three. Null: judges not asked.
+    judgeAnswers: jsonb("judge_answers").$type<JudgeAnswer[]>(),
+    // The rule values the label was decided with, so results under different
+    // settings can be compared.
+    judgeRules: jsonb("judge_rules").$type<{ exactPassageRule: "unanimous" | "majority"; mismatchMinConfidence: number }>(),
     confidence: real("confidence"),
   },
   (table) => [index("citations_draft_id_idx").on(table.draftId)],

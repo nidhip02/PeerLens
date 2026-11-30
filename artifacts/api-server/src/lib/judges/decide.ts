@@ -1,0 +1,83 @@
+import type { CitationLabel, JudgeAnswer, LabelRule, MismatchType } from "@workspace/db";
+import type { JudgeRules } from "./config";
+
+// Step 7: the label of a citation. Plain rules in a fixed order; the AI
+// judges only supply votes. Only three labels exist, and anything unsure is
+// "Couldn't check": a wrong "looks fine" is much worse than a missed problem.
+
+export const EXPLANATIONS = {
+  retracted: "The source was retracted.",
+  notFound: "We couldn't find this reference in Crossref, OpenAlex or arXiv. Check that it's real and typed correctly.",
+  notFoundOther: "We couldn't find this reference in Crossref, OpenAlex or arXiv. Books, websites and software are often not listed there.",
+  ambiguous: "We found a similar work, but couldn't confirm it is the one this reference means.",
+  notLookedUp: "We couldn't look this reference up (a catalogue didn't answer). Try again later.",
+  noSourceText: "We don't have the text of this source, so we couldn't compare it with the sentence.",
+  notJudged: "This citation wasn't compared with its source (the AI service isn't set up or didn't answer). Try again later.",
+  unsure: "The AI judges weren't sure, or didn't agree, that the passage says what the sentence claims. Read the passage yourself.",
+  matches: "All AI judges read the passage as saying what the sentence claims. Read the passage yourself to confirm.",
+  // Used once the judge's own sentence is deleted with the draft text.
+  mismatchAfterDeletion: "The AI judges found that the passage doesn't say what the sentence claims. Their explanation was deleted with your draft text after 24 hours.",
+} as const;
+
+export interface CitationFacts {
+  retracted: boolean;
+  existenceStatus: "found" | "not_found" | "ambiguous" | null;
+  referenceKind: "paper" | "other" | null;
+  // Why there is no verified passage, in the user's words (from steps 5 and
+  // 6). Null when there is a passage.
+  noPassageExplanation: string | null;
+  hasPassage: boolean;
+  // The judges' answers, or null when the judges were not asked.
+  answers: JudgeAnswer[] | null;
+}
+
+export interface Decision {
+  label: CitationLabel;
+  rule: LabelRule;
+  explanation: string;
+  mismatchType: MismatchType | null;
+}
+
+export function decideLabel(facts: CitationFacts, rules: JudgeRules): Decision {
+  const done = (label: CitationLabel, rule: LabelRule, explanation: string, mismatchType: MismatchType | null = null): Decision => ({ label, rule, explanation, mismatchType });
+
+  // 1. The source was retracted.
+  if (facts.retracted) return done("citation_not_supported", "retracted", EXPLANATIONS.retracted);
+  // 2. A reference that looks like a paper and is in none of the catalogues.
+  if (facts.existenceStatus === "not_found" && facts.referenceKind === "paper") return done("citation_not_supported", "not_found", EXPLANATIONS.notFound);
+  // 3. No source text, or no verified passage.
+  if (!facts.hasPassage) {
+    const why =
+      facts.noPassageExplanation ??
+      (facts.existenceStatus === "not_found" ? EXPLANATIONS.notFoundOther
+      : facts.existenceStatus === "ambiguous" ? EXPLANATIONS.ambiguous
+      : facts.existenceStatus === null ? EXPLANATIONS.notLookedUp
+      : EXPLANATIONS.noSourceText);
+    return done("couldnt_check", facts.noPassageExplanation && facts.existenceStatus === "found" ? "no_passage" : "no_source", why);
+  }
+  if (!facts.answers) return done("couldnt_check", "not_judged", EXPLANATIONS.notJudged);
+
+  // 4. At least 2 judges say "mismatch", and those judges are sure enough.
+  const mismatches = facts.answers.filter((a) => a.verdict === "mismatch");
+  if (mismatches.length >= 2) {
+    const average = mismatches.reduce((sum, a) => sum + (a.confidence ?? 0), 0) / mismatches.length;
+    if (average >= rules.mismatchMinConfidence) {
+      // The most common type; on a tie, the type of the earliest judge.
+      const counts = new Map<MismatchType, number>();
+      for (const a of mismatches) if (a.mismatchType) counts.set(a.mismatchType, (counts.get(a.mismatchType) ?? 0) + 1);
+      let type: MismatchType | null = null;
+      for (const [candidate, count] of counts) if (type === null || count > counts.get(type)!) type = candidate;
+      // Judge 1's sentence, or the next judge's if judge 1 did not say "mismatch".
+      const explanation = mismatches.find((a) => a.explanation)?.explanation ?? EXPLANATIONS.mismatchAfterDeletion;
+      return done("citation_not_supported", "mismatch", explanation, type);
+    }
+  }
+
+  // 5. Every judge says "matches" (or 2 of 3, if the rule is set to majority).
+  const matches = facts.answers.filter((a) => a.verdict === "matches").length;
+  const needed = rules.exactPassageRule === "majority" ? 2 : 3;
+  if (facts.answers.length === 3 && matches >= needed) return done("exact_passage", "match", EXPLANATIONS.matches);
+
+  // 6. Everything else.
+  return done("couldnt_check", "unsure", EXPLANATIONS.unsure);
+}

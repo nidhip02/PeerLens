@@ -155,6 +155,48 @@ if (args.includes("--exists")) {
           else if (r.status === "found") console.log(`   ROUND ${r.round}, ${r.location}, ${r.sentenceIds.join(" ")}\n   PASSAGE: ${r.passage}`);
           else console.log(r.status === "none" ? "   NOT FOUND after 2 rounds" : "   NOT FINISHED (the AI model could not be asked)");
         });
+        // Add --judge to also ask the three judges and decide the labels.
+        if (args.includes("--judge")) {
+          const { decideLabel, judgeCitations, judgeRules } = await import("../lib/judges");
+          const { judgeProviders } = await import("../lib/judges/config");
+          const rules = judgeRules();
+          console.log(`\n=== LABELS (rule for Exact passage: ${rules.exactPassageRule}; mismatch confidence at least ${rules.mismatchMinConfidence}) ===`);
+          console.log("Judges: " + judgeProviders().map((p, i) => `${i + 1} = ${p ? p.model + " at " + new URL(p.baseUrl).host : "not set"}`).join("; "));
+          const judged = await judgeCitations(
+            pairs.map((p, i) => {
+              const r = results[i];
+              const retracted = references[p.referenceIndex - 1].trust?.retractionStatus === "retracted";
+              return { sentence: p.sentence, marker: p.marker, passage: r?.status === "found" && !retracted ? r.passage : null };
+            }),
+          );
+          const counts: Record<string, number> = {};
+          pairs.forEach((p, i) => {
+            const reference = references[p.referenceIndex - 1];
+            const r = results[i];
+            const decision = decideLabel(
+              {
+                retracted: reference.trust?.retractionStatus === "retracted",
+                existenceStatus: reference.existenceStatus,
+                referenceKind: reference.kind,
+                noPassageExplanation: r?.status === "none" ? "No passage found." : r?.status === "error" ? "Passage search not finished." : null,
+                hasPassage: r?.status === "found",
+                answers: judged.answers[i],
+              },
+              rules,
+            );
+            counts[decision.label] = (counts[decision.label] ?? 0) + 1;
+            console.log(`\n${i + 1}. ${p.marker} ref ${p.referenceIndex}: ${decision.label.toUpperCase()}${decision.mismatchType ? " (" + decision.mismatchType + ")" : ""} [rule: ${decision.rule}]`);
+            console.log(`   SENTENCE: ${short(p.sentence, 300)}`);
+            if (r?.status === "found") console.log(`   PASSAGE:  ${short(r.passage, 400)}`);
+            console.log(`   WHY: ${decision.explanation}`);
+            for (const a of judged.answers[i] ?? []) {
+              console.log(`   judge ${a.judge} (${a.model ?? "not set"}): ${a.verdict}${a.mismatchType ? ", " + a.mismatchType : ""}${a.confidence !== null ? ", confidence " + a.confidence : ""}${a.problem ? " [" + a.problem + "]" : ""}${a.explanation ? " — " + a.explanation : ""}`);
+            }
+          });
+          const s = judged.summary;
+          console.log(`\nLabels: ${counts.exact_passage ?? 0} Exact passage, ${counts.citation_not_supported ?? 0} Citation not supported, ${counts.couldnt_check ?? 0} Couldn't check.`);
+          console.log(`Judges asked about ${s.judged} citations (all three for ${s.fullPanel}); disagreed on ${s.disagreed}; ${s.votesWithoutAnswer} votes without a usable answer.`);
+        }
         console.log(`\n${found.round1} found in round 1, ${found.round2} in round 2, ${found.none} not found, ${found.errors} not finished. ${found.idsRejected} of ${found.idsReturned} sentence numbers rejected. Took ${Math.round((Date.now() - t1) / 1000)} s.`);
       }
     }

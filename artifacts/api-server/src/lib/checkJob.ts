@@ -5,6 +5,7 @@ import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
+import { decideLabel, judgeCitations, judgeRules } from "./judges";
 import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION } from "./passages";
 import { checkReferencesExist } from "./sources/existence";
 import { FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
@@ -144,6 +145,26 @@ async function checkDraft(draftId: number) {
     );
   }
 
+  // Step 7: three AI judges compare each citing sentence with its passage.
+  // They only vote; the label is decided by fixed rules below.
+  const rules = judgeRules();
+  const judged = await judgeCitations(
+    kept.map((pair, i) => {
+      const reference = references[pair.referenceIndex - 1];
+      const passage = passages.results[i];
+      // A retracted source decides the label by itself: no need to ask.
+      const ask = passage?.status === "found" && reference.trust?.retractionStatus !== "retracted";
+      return { sentence: pair.sentence, marker: pair.marker, passage: ask ? passage.passage : null };
+    }),
+  );
+  if (judged.summary.judged > 0) {
+    const s = judged.summary;
+    logger.info(
+      `draft id ${draftId}: judges asked about ${s.judged} citations (all three for ${s.fullPanel}); they disagreed on ${s.disagreed}; ` +
+        `${s.votesWithoutAnswer} votes counted as unclear for lack of a usable answer`,
+    );
+  }
+
   // Save the text only if the draft still exists and is still inside its
   // 24 hours. The row is locked so the cleanup cannot slip in between.
   const saved = await db.transaction(async (tx) => {
@@ -176,14 +197,23 @@ async function checkDraft(draftId: number) {
           const unreadable = reference.fullText && reference.fullText.status !== "stored" ? reference.fullText.status : null;
           const passage = passages.results[i];
           const found = passage?.status === "found" ? passage : null;
-          // A passage alone gets no label: whether it supports the sentence
-          // is decided in a later step.
-          const explanation =
+          const noPassageExplanation =
             unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION
             : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION
             : passage?.status === "none" ? NO_PASSAGE_EXPLANATION
             : passage?.status === "error" ? PASSAGE_ERROR_EXPLANATION
             : null;
+          const decision = decideLabel(
+            {
+              retracted: reference.trust?.retractionStatus === "retracted",
+              existenceStatus: reference.existenceStatus,
+              referenceKind: reference.kind,
+              noPassageExplanation,
+              hasPassage: found !== null,
+              answers: judged.answers[i],
+            },
+            rules,
+          );
           return {
             draftId,
             position: i + 1,
@@ -205,8 +235,12 @@ async function checkDraft(draftId: number) {
             citedByCount: reference.trust?.citedByCount ?? null,
             fullTextStatus: reference.fullText?.status ?? null,
             sourceTextKey: reference.fullText?.status === "stored" ? reference.fullText.sourceKey : null,
-            label: explanation ? ("couldnt_check" as const) : null,
-            explanation,
+            label: decision.label,
+            explanation: decision.explanation,
+            labelRule: decision.rule,
+            mismatchType: decision.mismatchType,
+            judgeAnswers: judged.answers[i],
+            judgeRules: judged.answers[i] ? rules : null,
             passage: found?.passage ?? null,
             passageLocation: found?.location ?? null,
             passageSentenceIds: found?.sentenceIds ?? null,
@@ -217,8 +251,6 @@ async function checkDraft(draftId: number) {
       );
     }
 
-    // The last step (does the passage support the citing sentence?) is
-    // not built yet. When they are, they run before "done".
     await tx
       .update(draftsTable)
       .set({ status: "done", errorMessage: null, citationsFound: search.pairs.length, citationMarkersMissed: search.markersMissed })

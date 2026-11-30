@@ -7,8 +7,12 @@
  */
 import type { CitationExistenceStatus } from './citationExistenceStatus';
 import type { CitationLabel } from './citationLabel';
+import type { CitationLabelRule } from './citationLabelRule';
+import type { CitationMismatchType } from './citationMismatchType';
 import type { CitationReferenceKind } from './citationReferenceKind';
 import type { FullTextStatus } from './fullTextStatus';
+import type { JudgeAnswer } from './judgeAnswer';
+import type { JudgeRules } from './judgeRules';
 import type { RetractionNotice } from './retractionNotice';
 import type { RetractionStatus } from './retractionStatus';
 import type { SourceType } from './sourceType';
@@ -65,10 +69,23 @@ export interface Citation {
   /** @nullable */
   label: CitationLabel;
   /**
-     * Why the citation has its label. Never quotes the draft.
+     * Why the citation has its label. For the rule "mismatch" it is a judge's sentence; it is replaced by a general sentence once the draft is more than 24 hours old.
      * @nullable
      */
   explanation: string | null;
+  /**
+     * Which rule decided the label
+     * @nullable
+     */
+  labelRule: CitationLabelRule;
+  /** @nullable */
+  mismatchType: CitationMismatchType;
+  /**
+     * Every AI judge's answer. One entry when judge 1 said unclear, otherwise three. Null when the judges were not asked.
+     * @nullable
+     */
+  judgeAnswers: JudgeAnswer[] | null;
+  judgeRules: JudgeRules | null;
   fullTextStatus: FullTextStatus | null;
   /**
      * Word for word from the source. Pieces that are not next to each other are separated by " […] ".
