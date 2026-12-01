@@ -430,3 +430,331 @@ export const RecordEventBody = zod.object({
 export const RecordEventResponse = zod.void()
 
 
+/**
+ * @summary Labelled datasets that were uploaded for evaluation
+ */
+export const ListEvalDatasetsResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "rowCount": zod.int(),
+  "wrongCount": zod.int(),
+  "correctCount": zod.int(),
+  "skippedCount": zod.int().describe('Rows of the file that were left out, such as NOT ENOUGH INFO'),
+  "rowsWithSourceText": zod.int()
+})
+export const ListEvalDatasetsResponse = zod.array(ListEvalDatasetsResponseItem)
+
+
+/**
+ * @summary Delete a dataset and all its runs
+ */
+export const DeleteEvalDatasetParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteEvalDatasetResponse = zod.void()
+
+
+/**
+ * @summary Saved evaluation runs, newest first
+ */
+export const ListEvalRunsResponseItem = zod.object({
+  "id": zod.int(),
+  "datasetId": zod.int(),
+  "datasetName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['queued', 'running', 'done', 'stopped']),
+  "stopReason": zod.union([zod.literal('stopped_by_admin'),zod.literal('ai_service_not_answering'),zod.literal('server_restarted'),zod.literal('ai_service_not_set_up'),zod.literal(null)]).nullable(),
+  "sampleSize": zod.int().nullable().describe('Null when every row of the dataset is in the run'),
+  "totalRows": zod.int(),
+  "rowsDone": zod.int(),
+  "rowsError": zod.int().describe('Rows the AI service did not answer for. They are not in the scorecard.'),
+  "mismatchMinConfidence": zod.number(),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number(),
+  "priceOutPerMillion": zod.number(),
+  "rescoredFromRunId": zod.int().nullable(),
+  "judgeModels": zod.array(zod.string().nullable()).nullable()
+})
+export const ListEvalRunsResponse = zod.array(ListEvalRunsResponseItem)
+
+
+/**
+ * @summary Start a run, or re-score a saved run with new settings
+ */
+
+export const createEvalRunBodyMismatchMinConfidenceMin = 0;
+export const createEvalRunBodyMismatchMinConfidenceMax = 1;
+
+export const createEvalRunBodyPriceInPerMillionMin = 0;
+
+export const createEvalRunBodyPriceOutPerMillionMin = 0;
+
+
+
+export const CreateEvalRunBody = zod.object({
+  "datasetId": zod.int().optional().describe('Needed unless rescoreRunId is given'),
+  "rescoreRunId": zod.int().optional().describe('Re-score the saved answers of this run with the new settings. The AI models are not asked again.'),
+  "sampleSize": zod.int().min(1).nullish().describe('That many rows chosen at random. Null or missing means every row.'),
+  "mismatchMinConfidence": zod.number().min(createEvalRunBodyMismatchMinConfidenceMin).max(createEvalRunBodyMismatchMinConfidenceMax),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number().min(createEvalRunBodyPriceInPerMillionMin).optional(),
+  "priceOutPerMillion": zod.number().min(createEvalRunBodyPriceOutPerMillionMin).optional()
+})
+
+export const CreateEvalRunResponse = zod.object({
+  "id": zod.int(),
+  "datasetId": zod.int(),
+  "datasetName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['queued', 'running', 'done', 'stopped']),
+  "stopReason": zod.union([zod.literal('stopped_by_admin'),zod.literal('ai_service_not_answering'),zod.literal('server_restarted'),zod.literal('ai_service_not_set_up'),zod.literal(null)]).nullable(),
+  "sampleSize": zod.int().nullable().describe('Null when every row of the dataset is in the run'),
+  "totalRows": zod.int(),
+  "rowsDone": zod.int(),
+  "rowsError": zod.int().describe('Rows the AI service did not answer for. They are not in the scorecard.'),
+  "mismatchMinConfidence": zod.number(),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number(),
+  "priceOutPerMillion": zod.number(),
+  "rescoredFromRunId": zod.int().nullable(),
+  "judgeModels": zod.array(zod.string().nullable()).nullable()
+})
+
+
+/**
+ * @summary One run with its scorecard
+ */
+export const GetEvalRunParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetEvalRunResponse = zod.object({
+  "run": zod.object({
+  "id": zod.int(),
+  "datasetId": zod.int(),
+  "datasetName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['queued', 'running', 'done', 'stopped']),
+  "stopReason": zod.union([zod.literal('stopped_by_admin'),zod.literal('ai_service_not_answering'),zod.literal('server_restarted'),zod.literal('ai_service_not_set_up'),zod.literal(null)]).nullable(),
+  "sampleSize": zod.int().nullable().describe('Null when every row of the dataset is in the run'),
+  "totalRows": zod.int(),
+  "rowsDone": zod.int(),
+  "rowsError": zod.int().describe('Rows the AI service did not answer for. They are not in the scorecard.'),
+  "mismatchMinConfidence": zod.number(),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number(),
+  "priceOutPerMillion": zod.number(),
+  "rescoredFromRunId": zod.int().nullable(),
+  "judgeModels": zod.array(zod.string().nullable()).nullable()
+}),
+  "scorecard": zod.object({
+  "rowsScored": zod.int(),
+  "wrong": zod.int(),
+  "correct": zod.int(),
+  "verbatim": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "modes": zod.array(zod.object({
+  "mode": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "wrongFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "correctFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "wrongExactPassage": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "couldntCheck": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "costPerRow": zod.number().describe('US dollars'),
+  "tokensPerRow": zod.number(),
+  "requestsPerRow": zod.number(),
+  "chatgpt": zod.union([zod.object({
+  "wrongFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "correctFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "peerlensWrongFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "leadPoints": zod.number().nullable().describe('PeerLens minus the LLM, in percentage points of wrong examples flagged, on the rows that have the LLM\'s answer')
+}),zod.null()]),
+  "claude": zod.union([zod.object({
+  "wrongFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "correctFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "peerlensWrongFlagged": zod.object({
+  "count": zod.int(),
+  "of": zod.int(),
+  "share": zod.number().nullable().describe('count divided by of, from 0 to 1. Null when of is 0.')
+}),
+  "leadPoints": zod.number().nullable().describe('PeerLens minus the LLM, in percentage points of wrong examples flagged, on the rows that have the LLM\'s answer')
+}),zod.null()]),
+  "meets": zod.object({
+  "wrongFlagged": zod.boolean().nullable(),
+  "beatsLlms": zod.boolean().nullable(),
+  "correctFlagged": zod.boolean().nullable(),
+  "wrongExactPassage": zod.boolean().nullable(),
+  "verbatim": zod.boolean().nullable()
+})
+}))
+}),
+  "thresholds": zod.object({
+  "wrongFlaggedMin": zod.number(),
+  "llmLeadMinPoints": zod.number(),
+  "correctFlaggedMax": zod.number(),
+  "wrongExactMax": zod.number(),
+  "verbatimMin": zod.number()
+})
+})
+
+
+/**
+ * @summary Delete a saved run
+ */
+export const DeleteEvalRunParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteEvalRunResponse = zod.void()
+
+
+/**
+ * @summary Every row of a run with its labels, votes and passage
+ */
+export const ListEvalResultsParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ListEvalResultsResponseItem = zod.object({
+  "id": zod.int(),
+  "rowKey": zod.string().describe('The id column of the file'),
+  "status": zod.enum(['pending', 'done', 'error']),
+  "citingSentence": zod.string(),
+  "referenceTitle": zod.string().nullable(),
+  "doiOrArxiv": zod.string().nullable(),
+  "trueLabel": zod.enum(['wrong', 'correct']),
+  "chatgptAnswer": zod.union([zod.literal('flag'),zod.literal('fine'),zod.literal(null)]).nullable(),
+  "claudeAnswer": zod.union([zod.literal('flag'),zod.literal('fine'),zod.literal(null)]).nullable(),
+  "sourceFrom": zod.union([zod.literal('csv'),zod.literal('fetched'),zod.literal(null)]).nullable(),
+  "passage": zod.string().nullable(),
+  "passageLocation": zod.string().nullable(),
+  "passageVerbatim": zod.boolean().nullable(),
+  "judgeAnswers": zod.array(zod.object({
+  "judge": zod.int(),
+  "model": zod.string().nullable(),
+  "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
+  "confidence": zod.number().nullable(),
+  "problem": zod.union([zod.literal('invalid_answer'),zod.literal('no_answer'),zod.literal('not_set_up'),zod.literal(null)]).nullable().describe('Why the vote counts as unclear without a usable answer')
+})).nullable(),
+  "labels": zod.union([zod.object({
+  "judge1": zod.object({
+  "label": zod.enum(['exact_passage', 'citation_not_supported', 'couldnt_check']),
+  "explanation": zod.string(),
+  "mismatchType": zod.string().nullable()
+}),
+  "majority": zod.object({
+  "label": zod.enum(['exact_passage', 'citation_not_supported', 'couldnt_check']),
+  "explanation": zod.string(),
+  "mismatchType": zod.string().nullable()
+}),
+  "unanimous": zod.object({
+  "label": zod.enum(['exact_passage', 'citation_not_supported', 'couldnt_check']),
+  "explanation": zod.string(),
+  "mismatchType": zod.string().nullable()
+})
+}),zod.null()]).describe('Null until the row is finished')
+})
+export const ListEvalResultsResponse = zod.array(ListEvalResultsResponseItem)
+
+
+/**
+ * @summary Stop a run after the row it is working on
+ */
+export const StopEvalRunParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const StopEvalRunResponse = zod.object({
+  "id": zod.int(),
+  "datasetId": zod.int(),
+  "datasetName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['queued', 'running', 'done', 'stopped']),
+  "stopReason": zod.union([zod.literal('stopped_by_admin'),zod.literal('ai_service_not_answering'),zod.literal('server_restarted'),zod.literal('ai_service_not_set_up'),zod.literal(null)]).nullable(),
+  "sampleSize": zod.int().nullable().describe('Null when every row of the dataset is in the run'),
+  "totalRows": zod.int(),
+  "rowsDone": zod.int(),
+  "rowsError": zod.int().describe('Rows the AI service did not answer for. They are not in the scorecard.'),
+  "mismatchMinConfidence": zod.number(),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number(),
+  "priceOutPerMillion": zod.number(),
+  "rescoredFromRunId": zod.int().nullable(),
+  "judgeModels": zod.array(zod.string().nullable()).nullable()
+})
+
+
+/**
+ * @summary Continue a stopped run with the rows that are not finished
+ */
+export const ContinueEvalRunParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ContinueEvalRunResponse = zod.object({
+  "id": zod.int(),
+  "datasetId": zod.int(),
+  "datasetName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['queued', 'running', 'done', 'stopped']),
+  "stopReason": zod.union([zod.literal('stopped_by_admin'),zod.literal('ai_service_not_answering'),zod.literal('server_restarted'),zod.literal('ai_service_not_set_up'),zod.literal(null)]).nullable(),
+  "sampleSize": zod.int().nullable().describe('Null when every row of the dataset is in the run'),
+  "totalRows": zod.int(),
+  "rowsDone": zod.int(),
+  "rowsError": zod.int().describe('Rows the AI service did not answer for. They are not in the scorecard.'),
+  "mismatchMinConfidence": zod.number(),
+  "votingRule": zod.enum(['judge1', 'majority', 'unanimous']).describe('How the judges\' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.'),
+  "priceInPerMillion": zod.number(),
+  "priceOutPerMillion": zod.number(),
+  "rescoredFromRunId": zod.int().nullable(),
+  "judgeModels": zod.array(zod.string().nullable()).nullable()
+})
+
+

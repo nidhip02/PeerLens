@@ -153,3 +153,15 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Authors and year come from the AI model's reading of the reference entry; without them the row shows the entry's raw text.
 - A citation with no label is shown as "Couldn't check".
 - The judges' individual votes are shown on the admin page only.
+
+## Evaluation tab (/admin#evaluation)
+- For testing the checker on labelled datasets. Admins only. Server code in `artifacts/api-server/src/lib/evaluation/` and `routes/evaluation.ts`; page in `artifacts/peerlens/src/components/evaluation/`.
+- Tables `eval_datasets`, `eval_rows`, `eval_runs`, `eval_results` are kept apart from drafts: no `upload` events, not touched by the 24-hour cleanup, shared by all admins. They must hold only public or team-made examples, never text from a real user's draft.
+- CSV columns: id, dataset_name, citing_sentence, reference_title, doi_or_arxiv, source_text (optional), true_label (wrong/correct; SUPPORT/CONTRADICT are accepted, NOT ENOUGH INFO rows are skipped and counted), chatgpt_answer and claude_answer (flag/fine/empty). A file with any unusable row is rejected whole, with the row numbers. One dataset per dataset_name. 60 MB and 20,000 rows at most.
+- Each row goes through the real steps (exists → trust signals → source text → passage → judges) with the same functions the draft check uses. With `source_text` the source is not fetched and never stored in `source_texts`; such a row is looked up in the catalogues only if it has a DOI or arXiv id (title searches are slow and limited to about 100 a day), and "not found" does not decide its label.
+- One run at a time, rows one after another, in the background. A row the AI service did not answer for is "error" and is left out of the scorecard; after 5 such rows in a row the run stops and can be continued later. Runs going when the server restarts are marked stopped, not restarted.
+- `eval_results` stores the facts (passage, each judge's vote), not a label. Labels for the three voting rules (judge 1 only, majority, unanimous) are worked out from the same votes in `score.ts`, so one run gives all three columns, and "Score again" with another confidence threshold or rule makes a new saved run without asking the models.
+- "Flagged" = labelled "Citation not supported". Thresholds are in `THRESHOLDS` in `score.ts` (user's numbers): 70% of wrong flagged, 5 points ahead of ChatGPT and of Claude, at most 30% of correct flagged, at most 10% of wrong labelled "Exact passage", at least 98% of passages word for word. A met threshold is shown in navy text, never green.
+- The verbatim check here is stricter than the one in step 6: every piece of the passage must be in the source text, treating only runs of whitespace as equal.
+- Cost per row = tokens reported by the AI service × the prices entered for the run (0 on the free plan). "Judge 1 only" counts the main model's tokens only.
+- `test-papers/eval-sample-10.csv` is a made-up 10-row file for trying the tab.

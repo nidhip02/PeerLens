@@ -33,11 +33,16 @@ import type {
   ConsentInput,
   ConsentStatus,
   CreateDraftInput,
+  CreateEvalRunInput,
   Draft,
   DraftExtraction,
   DraftUploadRequest,
   DraftUploadTicket,
   ErrorEnvelope,
+  EvalDataset,
+  EvalResultRow,
+  EvalRun,
+  EvalRunDetail,
   EventInput,
   GetSourceTextParams,
   HandleBrowserLoginCallbackParams,
@@ -2056,5 +2061,793 @@ export const useRecordEvent = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRecordEventMutationOptions(options), queryClient);
+    }
+
+export const getListEvalDatasetsUrl = () => {
+
+
+
+
+  return `/api/admin/eval/datasets`
+}
+
+/**
+ * @summary Labelled datasets that were uploaded for evaluation
+ */
+export const listEvalDatasets = async ( options?: Parameters<typeof customFetch>[1]): Promise<EvalDataset[]> => {
+
+  return customFetch<EvalDataset[]>(getListEvalDatasetsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEvalDatasetsQueryKey = () => {
+    return [
+    `/api/admin/eval/datasets`
+    ] as const;
+    }
+
+
+export const getListEvalDatasetsQueryOptions = <TData = Awaited<ReturnType<typeof listEvalDatasets>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEvalDatasetsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvalDatasets>>> = ({ signal }) => listEvalDatasets({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEvalDatasetsQueryResult = NonNullable<Awaited<ReturnType<typeof listEvalDatasets>>>
+export type ListEvalDatasetsQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useListEvalDatasets<TData = Awaited<ReturnType<typeof listEvalDatasets>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalDatasets>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalDatasets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalDatasets<TData = Awaited<ReturnType<typeof listEvalDatasets>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalDatasets>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalDatasets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalDatasets<TData = Awaited<ReturnType<typeof listEvalDatasets>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Labelled datasets that were uploaded for evaluation
+ */
+
+export function useListEvalDatasets<TData = Awaited<ReturnType<typeof listEvalDatasets>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalDatasets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEvalDatasetsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteEvalDatasetUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/datasets/${id}`
+}
+
+/**
+ * @summary Delete a dataset and all its runs
+ */
+export const deleteEvalDataset = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteEvalDatasetUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEvalDatasetMutationKey = () => ['deleteEvalDataset'] as const;
+
+export const getDeleteEvalDatasetMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvalDataset>>, TError,DeleteEvalDatasetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEvalDataset>>, TError,DeleteEvalDatasetMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEvalDatasetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEvalDataset>>, DeleteEvalDatasetMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteEvalDataset(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEvalDatasetMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEvalDataset>>>
+
+    export type DeleteEvalDatasetMutationError = ErrorType<ErrorEnvelope>
+    export type DeleteEvalDatasetMutationVariables = {id: number}
+
+    /**
+ * @summary Delete a dataset and all its runs
+ */
+export const useDeleteEvalDataset = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvalDataset>>, TError,DeleteEvalDatasetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEvalDataset>>,
+        TError,
+        DeleteEvalDatasetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEvalDatasetMutationOptions(options), queryClient);
+    }
+
+export const getListEvalRunsUrl = () => {
+
+
+
+
+  return `/api/admin/eval/runs`
+}
+
+/**
+ * @summary Saved evaluation runs, newest first
+ */
+export const listEvalRuns = async ( options?: Parameters<typeof customFetch>[1]): Promise<EvalRun[]> => {
+
+  return customFetch<EvalRun[]>(getListEvalRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEvalRunsQueryKey = () => {
+    return [
+    `/api/admin/eval/runs`
+    ] as const;
+    }
+
+
+export const getListEvalRunsQueryOptions = <TData = Awaited<ReturnType<typeof listEvalRuns>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEvalRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvalRuns>>> = ({ signal }) => listEvalRuns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEvalRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listEvalRuns>>>
+export type ListEvalRunsQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useListEvalRuns<TData = Awaited<ReturnType<typeof listEvalRuns>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalRuns<TData = Awaited<ReturnType<typeof listEvalRuns>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalRuns<TData = Awaited<ReturnType<typeof listEvalRuns>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Saved evaluation runs, newest first
+ */
+
+export function useListEvalRuns<TData = Awaited<ReturnType<typeof listEvalRuns>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEvalRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateEvalRunUrl = () => {
+
+
+
+
+  return `/api/admin/eval/runs`
+}
+
+/**
+ * @summary Start a run, or re-score a saved run with new settings
+ */
+export const createEvalRun = async (createEvalRunInput: CreateEvalRunInput, options?: Parameters<typeof customFetch>[1]): Promise<EvalRun> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EvalRun>(getCreateEvalRunUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createEvalRunInput)
+  }
+);}
+
+
+
+
+
+export const getCreateEvalRunMutationKey = () => ['createEvalRun'] as const;
+
+export const getCreateEvalRunMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEvalRun>>, TError,CreateEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEvalRun>>, TError,CreateEvalRunMutationVariables, TContext> => {
+
+const mutationKey = getCreateEvalRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEvalRun>>, CreateEvalRunMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEvalRun(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEvalRunMutationResult = NonNullable<Awaited<ReturnType<typeof createEvalRun>>>
+    export type CreateEvalRunMutationBody = BodyType<CreateEvalRunInput>
+    export type CreateEvalRunMutationError = ErrorType<ErrorEnvelope>
+    export type CreateEvalRunMutationVariables = {data: BodyType<CreateEvalRunInput>}
+
+    /**
+ * @summary Start a run, or re-score a saved run with new settings
+ */
+export const useCreateEvalRun = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEvalRun>>, TError,CreateEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEvalRun>>,
+        TError,
+        CreateEvalRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEvalRunMutationOptions(options), queryClient);
+    }
+
+export const getGetEvalRunUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/runs/${id}`
+}
+
+/**
+ * @summary One run with its scorecard
+ */
+export const getEvalRun = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EvalRunDetail> => {
+
+  return customFetch<EvalRunDetail>(getGetEvalRunUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEvalRunQueryKey = (id: number,) => {
+    return [
+    `/api/admin/eval/runs/${id}`
+    ] as const;
+    }
+
+
+export const getGetEvalRunQueryOptions = <TData = Awaited<ReturnType<typeof getEvalRun>>, TError = ErrorType<ErrorEnvelope>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEvalRunQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvalRun>>> = ({ signal }) => getEvalRun(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEvalRunQueryResult = NonNullable<Awaited<ReturnType<typeof getEvalRun>>>
+export type GetEvalRunQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useGetEvalRun<TData = Awaited<ReturnType<typeof getEvalRun>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEvalRun>>,
+          TError,
+          Awaited<ReturnType<typeof getEvalRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEvalRun<TData = Awaited<ReturnType<typeof getEvalRun>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEvalRun>>,
+          TError,
+          Awaited<ReturnType<typeof getEvalRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEvalRun<TData = Awaited<ReturnType<typeof getEvalRun>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One run with its scorecard
+ */
+
+export function useGetEvalRun<TData = Awaited<ReturnType<typeof getEvalRun>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvalRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEvalRunQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteEvalRunUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/runs/${id}`
+}
+
+/**
+ * @summary Delete a saved run
+ */
+export const deleteEvalRun = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteEvalRunUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEvalRunMutationKey = () => ['deleteEvalRun'] as const;
+
+export const getDeleteEvalRunMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvalRun>>, TError,DeleteEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEvalRun>>, TError,DeleteEvalRunMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEvalRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEvalRun>>, DeleteEvalRunMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteEvalRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEvalRunMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEvalRun>>>
+
+    export type DeleteEvalRunMutationError = ErrorType<ErrorEnvelope>
+    export type DeleteEvalRunMutationVariables = {id: number}
+
+    /**
+ * @summary Delete a saved run
+ */
+export const useDeleteEvalRun = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvalRun>>, TError,DeleteEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEvalRun>>,
+        TError,
+        DeleteEvalRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEvalRunMutationOptions(options), queryClient);
+    }
+
+export const getListEvalResultsUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/runs/${id}/results`
+}
+
+/**
+ * @summary Every row of a run with its labels, votes and passage
+ */
+export const listEvalResults = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EvalResultRow[]> => {
+
+  return customFetch<EvalResultRow[]>(getListEvalResultsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEvalResultsQueryKey = (id: number,) => {
+    return [
+    `/api/admin/eval/runs/${id}/results`
+    ] as const;
+    }
+
+
+export const getListEvalResultsQueryOptions = <TData = Awaited<ReturnType<typeof listEvalResults>>, TError = ErrorType<ErrorEnvelope>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEvalResultsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvalResults>>> = ({ signal }) => listEvalResults(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEvalResultsQueryResult = NonNullable<Awaited<ReturnType<typeof listEvalResults>>>
+export type ListEvalResultsQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useListEvalResults<TData = Awaited<ReturnType<typeof listEvalResults>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalResults>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalResults<TData = Awaited<ReturnType<typeof listEvalResults>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvalResults>>,
+          TError,
+          Awaited<ReturnType<typeof listEvalResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEvalResults<TData = Awaited<ReturnType<typeof listEvalResults>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Every row of a run with its labels, votes and passage
+ */
+
+export function useListEvalResults<TData = Awaited<ReturnType<typeof listEvalResults>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvalResults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEvalResultsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStopEvalRunUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/runs/${id}/stop`
+}
+
+/**
+ * @summary Stop a run after the row it is working on
+ */
+export const stopEvalRun = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EvalRun> => {
+
+  return customFetch<EvalRun>(getStopEvalRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStopEvalRunMutationKey = () => ['stopEvalRun'] as const;
+
+export const getStopEvalRunMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopEvalRun>>, TError,StopEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopEvalRun>>, TError,StopEvalRunMutationVariables, TContext> => {
+
+const mutationKey = getStopEvalRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopEvalRun>>, StopEvalRunMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  stopEvalRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopEvalRunMutationResult = NonNullable<Awaited<ReturnType<typeof stopEvalRun>>>
+
+    export type StopEvalRunMutationError = ErrorType<ErrorEnvelope>
+    export type StopEvalRunMutationVariables = {id: number}
+
+    /**
+ * @summary Stop a run after the row it is working on
+ */
+export const useStopEvalRun = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopEvalRun>>, TError,StopEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopEvalRun>>,
+        TError,
+        StopEvalRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStopEvalRunMutationOptions(options), queryClient);
+    }
+
+export const getContinueEvalRunUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/eval/runs/${id}/continue`
+}
+
+/**
+ * @summary Continue a stopped run with the rows that are not finished
+ */
+export const continueEvalRun = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EvalRun> => {
+
+  return customFetch<EvalRun>(getContinueEvalRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getContinueEvalRunMutationKey = () => ['continueEvalRun'] as const;
+
+export const getContinueEvalRunMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof continueEvalRun>>, TError,ContinueEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof continueEvalRun>>, TError,ContinueEvalRunMutationVariables, TContext> => {
+
+const mutationKey = getContinueEvalRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof continueEvalRun>>, ContinueEvalRunMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  continueEvalRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ContinueEvalRunMutationResult = NonNullable<Awaited<ReturnType<typeof continueEvalRun>>>
+
+    export type ContinueEvalRunMutationError = ErrorType<ErrorEnvelope>
+    export type ContinueEvalRunMutationVariables = {id: number}
+
+    /**
+ * @summary Continue a stopped run with the rows that are not finished
+ */
+export const useContinueEvalRun = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof continueEvalRun>>, TError,ContinueEvalRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof continueEvalRun>>,
+        TError,
+        ContinueEvalRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getContinueEvalRunMutationOptions(options), queryClient);
     }
 

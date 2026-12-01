@@ -18,6 +18,8 @@ tags:
     description: The signed-in user's consent and account deletion
   - name: admin
     description: Admin-only operations
+  - name: evaluation
+    description: Testing the checker on labelled datasets (admins only). Never holds text from a user's draft.
   - name: events
     description: Anonymous usage counters. Never contains draft text.
 paths:
@@ -541,6 +543,263 @@ paths:
       responses:
         "204":
           description: Recorded
+  # Evaluation (admins only). Uploading a dataset (POST /admin/eval/datasets, body text/csv)
+  # and downloading results (GET /admin/eval/runs/{id}/results.csv) are plain file
+  # transfers and are not generated from this file.
+  /admin/eval/datasets:
+    get:
+      operationId: listEvalDatasets
+      tags: [evaluation]
+      summary: Labelled datasets that were uploaded for evaluation
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EvalDataset"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/datasets/{id}:
+    delete:
+      operationId: deleteEvalDataset
+      tags: [evaluation]
+      summary: Delete a dataset and all its runs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/runs:
+    get:
+      operationId: listEvalRuns
+      tags: [evaluation]
+      summary: Saved evaluation runs, newest first
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EvalRun"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      operationId: createEvalRun
+      tags: [evaluation]
+      summary: Start a run, or re-score a saved run with new settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEvalRunInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvalRun"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/runs/{id}:
+    get:
+      operationId: getEvalRun
+      tags: [evaluation]
+      summary: One run with its scorecard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvalRunDetail"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteEvalRun
+      tags: [evaluation]
+      summary: Delete a saved run
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/runs/{id}/results:
+    get:
+      operationId: listEvalResults
+      tags: [evaluation]
+      summary: Every row of a run with its labels, votes and passage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EvalResultRow"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/runs/{id}/stop:
+    post:
+      operationId: stopEvalRun
+      tags: [evaluation]
+      summary: Stop a run after the row it is working on
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvalRun"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/eval/runs/{id}/continue:
+    post:
+      operationId: continueEvalRun
+      tags: [evaluation]
+      summary: Continue a stopped run with the rows that are not finished
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvalRun"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   parameters:
     AuthorizationSessionHeader:
@@ -1061,4 +1320,276 @@ components:
           type: string
       required:
         - status
-
+    EvalDataset:
+      type: object
+      required: [id, name, createdAt, rowCount, wrongCount, correctCount, skippedCount, rowsWithSourceText]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        rowCount:
+          type: integer
+        wrongCount:
+          type: integer
+        correctCount:
+          type: integer
+        skippedCount:
+          type: integer
+          description: Rows of the file that were left out, such as NOT ENOUGH INFO
+        rowsWithSourceText:
+          type: integer
+    EvalMode:
+      type: string
+      enum: [judge1, majority, unanimous]
+      description: How the judges' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.
+    EvalRun:
+      type: object
+      required: [id, datasetId, datasetName, createdAt, finishedAt, status, stopReason, sampleSize, totalRows, rowsDone, rowsError, mismatchMinConfidence, votingRule, priceInPerMillion, priceOutPerMillion, rescoredFromRunId, judgeModels]
+      properties:
+        id:
+          type: integer
+        datasetId:
+          type: integer
+        datasetName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [queued, running, done, stopped]
+        stopReason:
+          type: ["string", "null"]
+          enum: [stopped_by_admin, ai_service_not_answering, server_restarted, ai_service_not_set_up, null]
+        sampleSize:
+          type: ["integer", "null"]
+          description: Null when every row of the dataset is in the run
+        totalRows:
+          type: integer
+        rowsDone:
+          type: integer
+        rowsError:
+          type: integer
+          description: Rows the AI service did not answer for. They are not in the scorecard.
+        mismatchMinConfidence:
+          type: number
+        votingRule:
+          $ref: "#/components/schemas/EvalMode"
+        priceInPerMillion:
+          type: number
+        priceOutPerMillion:
+          type: number
+        rescoredFromRunId:
+          type: ["integer", "null"]
+        judgeModels:
+          type: ["array", "null"]
+          items:
+            type: ["string", "null"]
+    CreateEvalRunInput:
+      type: object
+      required: [mismatchMinConfidence, votingRule]
+      properties:
+        datasetId:
+          type: integer
+          description: Needed unless rescoreRunId is given
+        rescoreRunId:
+          type: integer
+          description: Re-score the saved answers of this run with the new settings. The AI models are not asked again.
+        sampleSize:
+          type: ["integer", "null"]
+          minimum: 1
+          description: That many rows chosen at random. Null or missing means every row.
+        mismatchMinConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        votingRule:
+          $ref: "#/components/schemas/EvalMode"
+        priceInPerMillion:
+          type: number
+          minimum: 0
+        priceOutPerMillion:
+          type: number
+          minimum: 0
+    EvalShare:
+      type: object
+      required: [count, of, share]
+      properties:
+        count:
+          type: integer
+        of:
+          type: integer
+        share:
+          type: ["number", "null"]
+          description: count divided by of, from 0 to 1. Null when of is 0.
+    EvalLlmComparison:
+      type: object
+      required: [wrongFlagged, correctFlagged, peerlensWrongFlagged, leadPoints]
+      properties:
+        wrongFlagged:
+          $ref: "#/components/schemas/EvalShare"
+        correctFlagged:
+          $ref: "#/components/schemas/EvalShare"
+        peerlensWrongFlagged:
+          $ref: "#/components/schemas/EvalShare"
+        leadPoints:
+          type: ["number", "null"]
+          description: PeerLens minus the LLM, in percentage points of wrong examples flagged, on the rows that have the LLM's answer
+    EvalThresholdMarks:
+      type: object
+      required: [wrongFlagged, beatsLlms, correctFlagged, wrongExactPassage, verbatim]
+      properties:
+        wrongFlagged:
+          type: ["boolean", "null"]
+        beatsLlms:
+          type: ["boolean", "null"]
+        correctFlagged:
+          type: ["boolean", "null"]
+        wrongExactPassage:
+          type: ["boolean", "null"]
+        verbatim:
+          type: ["boolean", "null"]
+    EvalModeScore:
+      type: object
+      required: [mode, wrongFlagged, correctFlagged, wrongExactPassage, couldntCheck, costPerRow, tokensPerRow, requestsPerRow, chatgpt, claude, meets]
+      properties:
+        mode:
+          $ref: "#/components/schemas/EvalMode"
+        wrongFlagged:
+          $ref: "#/components/schemas/EvalShare"
+        correctFlagged:
+          $ref: "#/components/schemas/EvalShare"
+        wrongExactPassage:
+          $ref: "#/components/schemas/EvalShare"
+        couldntCheck:
+          $ref: "#/components/schemas/EvalShare"
+        costPerRow:
+          type: number
+          description: US dollars
+        tokensPerRow:
+          type: number
+        requestsPerRow:
+          type: number
+        chatgpt:
+          oneOf:
+            - $ref: "#/components/schemas/EvalLlmComparison"
+            - type: "null"
+        claude:
+          oneOf:
+            - $ref: "#/components/schemas/EvalLlmComparison"
+            - type: "null"
+        meets:
+          $ref: "#/components/schemas/EvalThresholdMarks"
+    EvalScorecard:
+      type: object
+      required: [rowsScored, wrong, correct, verbatim, modes]
+      properties:
+        rowsScored:
+          type: integer
+        wrong:
+          type: integer
+        correct:
+          type: integer
+        verbatim:
+          $ref: "#/components/schemas/EvalShare"
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvalModeScore"
+    EvalThresholds:
+      type: object
+      required: [wrongFlaggedMin, llmLeadMinPoints, correctFlaggedMax, wrongExactMax, verbatimMin]
+      properties:
+        wrongFlaggedMin:
+          type: number
+        llmLeadMinPoints:
+          type: number
+        correctFlaggedMax:
+          type: number
+        wrongExactMax:
+          type: number
+        verbatimMin:
+          type: number
+    EvalRunDetail:
+      type: object
+      required: [run, scorecard, thresholds]
+      properties:
+        run:
+          $ref: "#/components/schemas/EvalRun"
+        scorecard:
+          $ref: "#/components/schemas/EvalScorecard"
+        thresholds:
+          $ref: "#/components/schemas/EvalThresholds"
+    EvalRowLabel:
+      type: object
+      required: [label, explanation, mismatchType]
+      properties:
+        label:
+          type: string
+          enum: [exact_passage, citation_not_supported, couldnt_check]
+        explanation:
+          type: string
+        mismatchType:
+          type: ["string", "null"]
+    EvalRowLabels:
+      type: object
+      required: [judge1, majority, unanimous]
+      properties:
+        judge1:
+          $ref: "#/components/schemas/EvalRowLabel"
+        majority:
+          $ref: "#/components/schemas/EvalRowLabel"
+        unanimous:
+          $ref: "#/components/schemas/EvalRowLabel"
+    EvalResultRow:
+      type: object
+      required: [id, rowKey, status, citingSentence, referenceTitle, doiOrArxiv, trueLabel, chatgptAnswer, claudeAnswer, sourceFrom, passage, passageLocation, passageVerbatim, judgeAnswers, labels]
+      properties:
+        id:
+          type: integer
+        rowKey:
+          type: string
+          description: The id column of the file
+        status:
+          type: string
+          enum: [pending, done, error]
+        citingSentence:
+          type: string
+        referenceTitle:
+          type: ["string", "null"]
+        doiOrArxiv:
+          type: ["string", "null"]
+        trueLabel:
+          type: string
+          enum: [wrong, correct]
+        chatgptAnswer:
+          type: ["string", "null"]
+          enum: [flag, fine, null]
+        claudeAnswer:
+          type: ["string", "null"]
+          enum: [flag, fine, null]
+        sourceFrom:
+          type: ["string", "null"]
+          enum: [csv, fetched, null]
+        passage:
+          type: ["string", "null"]
+        passageLocation:
+          type: ["string", "null"]
+        passageVerbatim:
+          type: ["boolean", "null"]
+        judgeAnswers:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/JudgeAnswer"
+        labels:
+          description: Null until the row is finished
+          oneOf:
+            - $ref: "#/components/schemas/EvalRowLabels"
+            - type: "null"

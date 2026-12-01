@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startCleanupSchedule } from "./lib/cleanup";
 import { resumeUnfinishedChecks } from "./lib/checkJob";
+import { markInterruptedEvalRuns } from "./lib/evaluation/runner";
 
 const rawPort = process.env["PORT"];
 
@@ -26,4 +27,5 @@ app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
   startCleanupSchedule();
   resumeUnfinishedChecks().catch(() => logger.error("could not resume unfinished checks"));
+  markInterruptedEvalRuns().catch(() => logger.error("could not mark interrupted evaluation runs"));
 });

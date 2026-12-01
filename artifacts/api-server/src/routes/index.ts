@@ -5,6 +5,7 @@ import draftsRouter from "./drafts";
 import eventsRouter from "./events";
 import adminRouter from "./admin";
 import accountRouter from "./account";
+import evaluationRouter from "./evaluation";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(draftsRouter);
 router.use(eventsRouter);
 router.use(adminRouter);
 router.use(accountRouter);
+router.use(evaluationRouter);
 
 export default router;

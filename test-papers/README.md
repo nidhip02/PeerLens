@@ -17,3 +17,6 @@ These files are not confidential and contain no real draft text.
   5. `[5]` strength of wording: "eliminates the need for Dropout in all cases".
 - Expected: none of the five changed sentences is labelled "Exact passage".
 - From the Shell: `pnpm --filter @workspace/api-server run extract ../../test-papers/planted-errors-test.pdf --no-llm --exists --sources --passages=10 --judge`
+
+## eval-sample-10.csv
+A made-up dataset of 10 rows (5 wrong, 5 correct) for the Evaluation tab on /admin. Eight rows bring their own short source text; two (s09, s10) name a real arXiv paper, so the source is fetched. The ChatGPT and Claude columns are invented, only there to check the scorecard arithmetic.

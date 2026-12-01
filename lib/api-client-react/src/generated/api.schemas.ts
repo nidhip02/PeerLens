@@ -610,6 +610,277 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface EvalDataset {
+  id: number;
+  name: string;
+  createdAt: string;
+  rowCount: number;
+  wrongCount: number;
+  correctCount: number;
+  /** Rows of the file that were left out, such as NOT ENOUGH INFO */
+  skippedCount: number;
+  rowsWithSourceText: number;
+}
+
+/**
+ * How the judges' votes become a label. judge1 = judge 1 alone; majority = 2 of 3 for Exact passage; unanimous = all 3 for Exact passage.
+ */
+export type EvalMode = typeof EvalMode[keyof typeof EvalMode];
+
+
+export const EvalMode = {
+  judge1: 'judge1',
+  majority: 'majority',
+  unanimous: 'unanimous',
+} as const;
+
+export type EvalRunStatus = typeof EvalRunStatus[keyof typeof EvalRunStatus];
+
+
+export const EvalRunStatus = {
+  queued: 'queued',
+  running: 'running',
+  done: 'done',
+  stopped: 'stopped',
+} as const;
+
+/**
+ * @nullable
+ */
+export type EvalRunStopReason = typeof EvalRunStopReason[keyof typeof EvalRunStopReason] | null;
+
+
+export const EvalRunStopReason = {
+  stopped_by_admin: 'stopped_by_admin',
+  ai_service_not_answering: 'ai_service_not_answering',
+  server_restarted: 'server_restarted',
+  ai_service_not_set_up: 'ai_service_not_set_up',
+} as const;
+
+export interface EvalRun {
+  id: number;
+  datasetId: number;
+  datasetName: string;
+  createdAt: string;
+  /** @nullable */
+  finishedAt: string | null;
+  status: EvalRunStatus;
+  /** @nullable */
+  stopReason: EvalRunStopReason;
+  /**
+     * Null when every row of the dataset is in the run
+     * @nullable
+     */
+  sampleSize: number | null;
+  totalRows: number;
+  rowsDone: number;
+  /** Rows the AI service did not answer for. They are not in the scorecard. */
+  rowsError: number;
+  mismatchMinConfidence: number;
+  votingRule: EvalMode;
+  priceInPerMillion: number;
+  priceOutPerMillion: number;
+  /** @nullable */
+  rescoredFromRunId: number | null;
+  /** @nullable */
+  judgeModels: (string | null)[] | null;
+}
+
+export interface CreateEvalRunInput {
+  /** Needed unless rescoreRunId is given */
+  datasetId?: number;
+  /** Re-score the saved answers of this run with the new settings. The AI models are not asked again. */
+  rescoreRunId?: number;
+  /**
+     * That many rows chosen at random. Null or missing means every row.
+     * @minimum 1
+     * @nullable
+     */
+  sampleSize?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  mismatchMinConfidence: number;
+  votingRule: EvalMode;
+  /** @minimum 0 */
+  priceInPerMillion?: number;
+  /** @minimum 0 */
+  priceOutPerMillion?: number;
+}
+
+export interface EvalShare {
+  count: number;
+  of: number;
+  /**
+     * count divided by of, from 0 to 1. Null when of is 0.
+     * @nullable
+     */
+  share: number | null;
+}
+
+export interface EvalLlmComparison {
+  wrongFlagged: EvalShare;
+  correctFlagged: EvalShare;
+  peerlensWrongFlagged: EvalShare;
+  /**
+     * PeerLens minus the LLM, in percentage points of wrong examples flagged, on the rows that have the LLM's answer
+     * @nullable
+     */
+  leadPoints: number | null;
+}
+
+export interface EvalThresholdMarks {
+  /** @nullable */
+  wrongFlagged: boolean | null;
+  /** @nullable */
+  beatsLlms: boolean | null;
+  /** @nullable */
+  correctFlagged: boolean | null;
+  /** @nullable */
+  wrongExactPassage: boolean | null;
+  /** @nullable */
+  verbatim: boolean | null;
+}
+
+export interface EvalModeScore {
+  mode: EvalMode;
+  wrongFlagged: EvalShare;
+  correctFlagged: EvalShare;
+  wrongExactPassage: EvalShare;
+  couldntCheck: EvalShare;
+  /** US dollars */
+  costPerRow: number;
+  tokensPerRow: number;
+  requestsPerRow: number;
+  chatgpt: EvalLlmComparison | null;
+  claude: EvalLlmComparison | null;
+  meets: EvalThresholdMarks;
+}
+
+export interface EvalScorecard {
+  rowsScored: number;
+  wrong: number;
+  correct: number;
+  verbatim: EvalShare;
+  modes: EvalModeScore[];
+}
+
+export interface EvalThresholds {
+  wrongFlaggedMin: number;
+  llmLeadMinPoints: number;
+  correctFlaggedMax: number;
+  wrongExactMax: number;
+  verbatimMin: number;
+}
+
+export interface EvalRunDetail {
+  run: EvalRun;
+  scorecard: EvalScorecard;
+  thresholds: EvalThresholds;
+}
+
+export type EvalRowLabelLabel = typeof EvalRowLabelLabel[keyof typeof EvalRowLabelLabel];
+
+
+export const EvalRowLabelLabel = {
+  exact_passage: 'exact_passage',
+  citation_not_supported: 'citation_not_supported',
+  couldnt_check: 'couldnt_check',
+} as const;
+
+export interface EvalRowLabel {
+  label: EvalRowLabelLabel;
+  explanation: string;
+  /** @nullable */
+  mismatchType: string | null;
+}
+
+export interface EvalRowLabels {
+  judge1: EvalRowLabel;
+  majority: EvalRowLabel;
+  unanimous: EvalRowLabel;
+}
+
+export type EvalResultRowStatus = typeof EvalResultRowStatus[keyof typeof EvalResultRowStatus];
+
+
+export const EvalResultRowStatus = {
+  pending: 'pending',
+  done: 'done',
+  error: 'error',
+} as const;
+
+export type EvalResultRowTrueLabel = typeof EvalResultRowTrueLabel[keyof typeof EvalResultRowTrueLabel];
+
+
+export const EvalResultRowTrueLabel = {
+  wrong: 'wrong',
+  correct: 'correct',
+} as const;
+
+/**
+ * @nullable
+ */
+export type EvalResultRowChatgptAnswer = typeof EvalResultRowChatgptAnswer[keyof typeof EvalResultRowChatgptAnswer] | null;
+
+
+export const EvalResultRowChatgptAnswer = {
+  flag: 'flag',
+  fine: 'fine',
+} as const;
+
+/**
+ * @nullable
+ */
+export type EvalResultRowClaudeAnswer = typeof EvalResultRowClaudeAnswer[keyof typeof EvalResultRowClaudeAnswer] | null;
+
+
+export const EvalResultRowClaudeAnswer = {
+  flag: 'flag',
+  fine: 'fine',
+} as const;
+
+/**
+ * @nullable
+ */
+export type EvalResultRowSourceFrom = typeof EvalResultRowSourceFrom[keyof typeof EvalResultRowSourceFrom] | null;
+
+
+export const EvalResultRowSourceFrom = {
+  csv: 'csv',
+  fetched: 'fetched',
+} as const;
+
+export interface EvalResultRow {
+  id: number;
+  /** The id column of the file */
+  rowKey: string;
+  status: EvalResultRowStatus;
+  citingSentence: string;
+  /** @nullable */
+  referenceTitle: string | null;
+  /** @nullable */
+  doiOrArxiv: string | null;
+  trueLabel: EvalResultRowTrueLabel;
+  /** @nullable */
+  chatgptAnswer: EvalResultRowChatgptAnswer;
+  /** @nullable */
+  claudeAnswer: EvalResultRowClaudeAnswer;
+  /** @nullable */
+  sourceFrom: EvalResultRowSourceFrom;
+  /** @nullable */
+  passage: string | null;
+  /** @nullable */
+  passageLocation: string | null;
+  /** @nullable */
+  passageVerbatim: boolean | null;
+  /** @nullable */
+  judgeAnswers: JudgeAnswer[] | null;
+  /** Null until the row is finished */
+  labels: EvalRowLabels | null;
+}
+
 /**
  * Opaque session token — `Bearer <sid>`.
  */

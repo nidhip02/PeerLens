@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useRunCleanup } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/page-shell";
 import { AuthSkeleton } from "@/components/login-prompt";
 import { ExtractionViewer } from "@/components/extraction-viewer";
+import { EvaluationTab } from "@/components/evaluation/evaluation-tab";
+import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePageTitle } from "@/hooks/use-page-title";
 
@@ -29,6 +32,55 @@ function CleanupTool() {
         </p>
       )}
     </section>
+  );
+}
+
+type Tab = "drafts" | "evaluation";
+const TABS: { key: Tab; text: string }[] = [
+  { key: "drafts", text: "Drafts and cleanup" },
+  { key: "evaluation", text: "Evaluation" },
+];
+
+function AdminTabs() {
+  // The tab is kept in the address (#evaluation), so a reload stays on it.
+  const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#evaluation" ? "evaluation" : "drafts"));
+  const choose = (next: Tab) => {
+    setTab(next);
+    window.history.replaceState(null, "", next === "evaluation" ? "#evaluation" : window.location.pathname + window.location.search);
+  };
+  return (
+    <>
+      <div role="tablist" aria-label="Admin sections" className="mb-10 flex gap-6 border-b border-border">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`tabpanel-${t.key}`}
+            onClick={() => choose(t.key)}
+            data-testid={`tab-admin-${t.key}`}
+            className={cn(
+              "-mb-px border-b-2 px-1 pb-3 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === t.key ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.text}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`tabpanel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "drafts" ? (
+          <>
+            <CleanupTool />
+            <ExtractionViewer />
+          </>
+        ) : (
+          <EvaluationTab />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -62,12 +114,7 @@ export default function Admin() {
       </div>
     );
   } else {
-    body = (
-      <>
-        <CleanupTool />
-        <ExtractionViewer />
-      </>
-    );
+    body = <AdminTabs />;
   }
 
   return (
