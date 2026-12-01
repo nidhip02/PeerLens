@@ -17,3 +17,4 @@ The user's rule is that drafts are never used for training, so a free tier that 
 - Cerebras: no permanent free tier ($5 credits, 30 days) and it serves the same model families as Groq, so no extra diversity.
 - Groq: does not retain inference inputs by default; Zero Data Retention can be switched on in Data Controls.
 **How to apply:** re-read the provider's own data-use page before sending draft text to any new AI service.
+- Mistral, 2026-11-30: a fresh key lists models (200 on /models) but chat requests return 402 "You need a subscription to access this API" (`billing_no_api_budget_configured`) until the user activates a plan in the console. Listing models is therefore not proof a key can be used; send one tiny chat request. Model picked for judge 3 once it works: `mistral-medium-2604` (pinned version so test runs stay comparable).
