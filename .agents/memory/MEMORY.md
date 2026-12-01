@@ -6,4 +6,4 @@
 - [LLM provider limits](llm-provider-limits.md) — Groq free tier caps and placeholder-key check; which other free tiers train on inputs (Gemini yes, Mistral opt-out).
 - [Judge panel findings](judge-panel-findings.md) — first real runs: truncated citing sentence caused a false Exact passage; background citations over-flagged even after prompt tightening (same-family judges form the majority).
 - [Evaluation findings](evaluation-findings.md) — wrong examples mostly end as Couldn't check at the passage step; title searches stall when OpenAlex is down; drizzle subquery pitfall.
-- [Source text bases](source-text-bases.md) — abstract-only and user-uploaded cited papers: why abstract "not mentioned" never gives Citation not supported; uploads never go in shared tables.
+- [Source text bases](source-text-bases.md) — abstract-only and user-uploaded cited papers: why only number or setting clashes on an abstract give Citation not supported; uploads never go in shared tables.

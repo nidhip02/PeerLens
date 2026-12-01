@@ -77,8 +77,10 @@ export function decideLabel(facts: CitationFacts, rules: JudgeRules): Decision {
       for (const [candidate, count] of counts) if (type === null || count > counts.get(type)!) type = candidate;
       // Judge 1's sentence, or the next judge's if judge 1 did not say "mismatch".
       const explanation = mismatches.find((a) => a.explanation)?.explanation ?? EXPLANATIONS.mismatchAfterDeletion;
-      // A claim the abstract does not mention may still be in the paper itself.
-      if (abstractOnly && (type === null || type === "not mentioned")) return done("couldnt_check", "unsure", EXPLANATIONS.abstractOnlyUnsure);
+      // An abstract leaves out most of a paper, so only a clash with something it
+      // states outright (a number, a population or setting) is enough. Missing
+      // detail, a broader scope or stronger wording may be covered in the body.
+      if (abstractOnly && type !== "number" && type !== "wrong population or setting") return done("couldnt_check", "unsure", EXPLANATIONS.abstractOnlyUnsure);
       return done("citation_not_supported", "mismatch", abstractOnly ? explanation + " (Compared with the abstract only; the full text isn't openly available.)" : explanation, type);
     }
   }
