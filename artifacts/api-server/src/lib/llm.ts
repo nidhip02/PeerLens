@@ -4,6 +4,8 @@
 //
 // Nothing sent to or received from the model is ever logged.
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 export class LlmNotConfiguredError extends Error {}
 export class LlmRequestError extends Error {
   constructor(public status: number) {
@@ -32,6 +34,31 @@ export function mainProvider(): LlmProvider | null {
 
 export function llmConfigured(): boolean {
   return settings() !== null;
+}
+
+// Counting tokens, for the evaluation's cost column. Everything asked inside
+// meterUsage() is added up per model name. Only numbers are kept, no text.
+export interface ModelUsage {
+  requests: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+const usageMeter = new AsyncLocalStorage<Map<string, ModelUsage>>();
+
+export async function meterUsage<T>(work: () => Promise<T>): Promise<{ result: T; usage: Map<string, ModelUsage> }> {
+  const usage = new Map<string, ModelUsage>();
+  const result = await usageMeter.run(usage, work);
+  return { result, usage };
+}
+
+function countUsage(model: string, tokensIn: unknown, tokensOut: unknown) {
+  const meter = usageMeter.getStore();
+  if (!meter) return;
+  const entry = meter.get(model) ?? { requests: 0, tokensIn: 0, tokensOut: 0 };
+  entry.requests++;
+  if (typeof tokensIn === "number") entry.tokensIn += tokensIn;
+  if (typeof tokensOut === "number") entry.tokensOut += tokensOut;
+  meter.set(model, entry);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -77,7 +104,8 @@ export async function askProvider(config: LlmProvider, system: string, user: str
     }
 
     if (response.ok) {
-      const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
+      countUsage(config.model, data.usage?.prompt_tokens, data.usage?.completion_tokens);
       const content = data.choices?.[0]?.message?.content;
       return typeof content === "string" ? content : "";
     }
