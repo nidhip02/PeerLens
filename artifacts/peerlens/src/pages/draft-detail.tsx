@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageShell, Note } from "@/components/page-shell";
 import { LoginPrompt, AuthSkeleton } from "@/components/login-prompt";
 import { StatusLabel } from "@/components/status-label";
+import { CitationResults } from "@/components/citation-results";
 import { formatDateTime } from "@/lib/format";
 import { usePageTitle } from "@/hooks/use-page-title";
 
@@ -81,7 +82,8 @@ export default function DraftDetail() {
             )}
           </div>
         )}
-        {d.status !== "failed" && d.status !== "checking" && <Note>Citation results will appear here.</Note>}
+        {d.status === "uploaded" && <Note>This draft is waiting to be checked.</Note>}
+        {d.status === "done" && <CitationResults draftId={d.id} />}
       </div>
     );
   }

@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "a_nzJHviryab7v7mI4eia"
+uri = "file://screenshots/results-planted-errors.png"
+type = "image"
+title = "Results page – planted-errors test paper"
+description = "Full results page for the planted-errors test paper, with the first row's source passage opened."
+logical_id = "71f4d2cd-4a06-4011-8199-fc31907f1228"
+content_hash = "sha256:088a0dc7554c3940ad386076d3ce813b7a90781b4156de75abc2495b3212afac"
+size = 498709
+mtime_ms = 1796084041113
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:7ead7985-756c-4670-8919-4e63163f31e3/71f4d2cd-4a06-4011-8199-fc31907f1228/69d38eb9-20d2-4c45-8d63-3eb01e50db35"
+storage_version_token = "1796084093277555"
+content_type = "image/png"

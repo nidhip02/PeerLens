@@ -38,7 +38,7 @@ PeerLens checks every citation in a researcher's uploaded PDF draft and labels e
 ## Product
 
 - Users: CS/ML grad and undergrad researchers at Cornell.
-- Built so far: home page, sign-in, drafts dashboard, placeholder results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 7 of the check are built (see the sections below); the results page for users is still a placeholder, results are visible on the admin page.
+- Built so far: home page, sign-in, drafts dashboard, results page, admin page limited to emails in the `ADMIN_EMAILS` secret (comma-separated). Upload and steps 1 to 7 of the check are built (see the sections below); the results page for users is built (see its section below).
 - Privacy rules: drafts are confidential; delete uploaded files and extracted text within 24 hours; never use drafts for training; never log draft text.
 - Budget: close to $0. Use free APIs (Crossref, OpenAlex, arXiv, Semantic Scholar).
 
@@ -142,3 +142,14 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - A judge's sentence can repeat words of the draft. The cleanup therefore removes the judges' sentences at 24 hours and replaces the explanation of "mismatch" rows with a general sentence; verdicts, types and confidences stay. Judge input and output are never logged.
 - The citing sentence and the passage are sent to every judge's provider.
 - From the Shell: add `--judge` after `--passages=10` on the extract command.
+
+## Results page (/drafts/:id)
+- `artifacts/peerlens/src/components/citation-results.tsx`, shown on the draft page once the status is Done.
+- Summary sentence is the user's wording: "We checked N citations: X Citation not supported, Y Couldn't check, Z Exact passage." Rows are ordered not supported → couldn't check → exact passage, then by position in the draft.
+- This note is always shown under the summary and must stay (user's wording, in `EXACT_PASSAGE_NOTE`): "Exact passage means we found the passage your sentence seems to rely on. It does not mean your citation is correct. Read it and decide."
+- Badge colours: red for not supported, amber for couldn't check, blue for exact passage. Never green.
+- Each row: citing sentence with the marker highlighted, explanation, reference (title, authors, year) with a link to doi.org or the arXiv page, trust chips, and "See the source" (sentence and passage side by side, with the source's page). The button is only shown when there is a passage.
+- `citations.marker`, `reference_authors` and `reference_year` exist for this page. The marker is draft text and is removed with the citing sentence at 24 hours; after that the row says the sentence was deleted.
+- Authors and year come from the AI model's reading of the reference entry; without them the row shows the entry's raw text.
+- A citation with no label is shown as "Couldn't check".
+- The judges' individual votes are shown on the admin page only.

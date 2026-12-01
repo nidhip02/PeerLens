@@ -91,7 +91,7 @@ export async function runCleanup(): Promise<CleanupResult> {
     const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
     const blanked = await db
       .update(citationsTable)
-      .set({ citingSentence: null })
+      .set({ citingSentence: null, marker: null })
       .where(and(inArray(citationsTable.draftId, expiredIds), isNotNull(citationsTable.citingSentence)))
       .returning({ draftId: citationsTable.draftId });
     for (const draftId of new Set(blanked.map((row) => row.draftId))) logger.info(`deleted citing sentences of draft id ${draftId}`);

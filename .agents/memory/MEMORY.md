@@ -1,4 +1,4 @@
-- [Testing signed-in requests](testing-signed-in-requests.md) — agent can't log in via browser; simulate users with temporary session rows + `sid` cookie, then clean up.
+- [Testing signed-in requests](testing-signed-in-requests.md) — no browser login: temporary session rows + `sid` cookie; drive local chromium over its debug port for signed-in screenshots.
 - [Publish failure history](publish-failures.md) — first publish failed during image push with no message; nothing wrong found locally.
 - [Object storage quirks](object-storage.md) — pin @google-cloud/storage ^7 (v9 fails: no Project Id); delete test files before test rows.
 - [PDF extraction tuning](pdf-extraction-tuning.md) — tuned on public papers only; weak spots for drafts and for stored source text; LLM title accuracy unmeasured.

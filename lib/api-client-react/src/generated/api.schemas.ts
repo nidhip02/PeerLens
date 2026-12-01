@@ -306,6 +306,11 @@ export interface Citation {
      */
   citingSentence: string | null;
   /**
+     * The citation marker as written in the citing sentence, such as "[3, 5]". Null once the draft is more than 24 hours old.
+     * @nullable
+     */
+  marker: string | null;
+  /**
      * Position of the cited entry in the draft's reference list, starting at 1
      * @nullable
      */
@@ -314,6 +319,10 @@ export interface Citation {
   referenceText: string | null;
   /** @nullable */
   referenceTitle: string | null;
+  /** @nullable */
+  referenceAuthors: string[] | null;
+  /** @nullable */
+  referenceYear: number | null;
   /** @nullable */
   doi: string | null;
   /** @nullable */

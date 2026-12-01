@@ -61,10 +61,16 @@ export const citationsTable = pgTable(
     // Draft text. The cleanup sets it to null once the draft is past its
     // 24 hours; the rest of the row is kept.
     citingSentence: text("citing_sentence"),
+    // The citation marker as written in that sentence, such as "[3, 5]" or
+    // "(Smith et al., 2020)". Draft text too: removed with the sentence.
+    marker: text("marker"),
     // Which entry of the draft's reference list is cited, starting at 1.
     referenceIndex: integer("reference_index"),
     referenceText: text("reference_text"),
     referenceTitle: text("reference_title"),
+    // As read from the entry of the reference list.
+    referenceAuthors: jsonb("reference_authors").$type<string[]>(),
+    referenceYear: integer("reference_year"),
     doi: text("doi"),
     arxivId: text("arxiv_id"),
     openalexId: text("openalex_id"),

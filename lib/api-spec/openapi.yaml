@@ -658,7 +658,7 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, referenceIndex, referenceText, referenceTitle, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules]
+      required: [id, position, page, citingSentence, marker, referenceIndex, referenceText, referenceTitle, referenceAuthors, referenceYear, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules]
       properties:
         id:
           type: integer
@@ -669,6 +669,9 @@ components:
         citingSentence:
           type: ["string", "null"]
           description: The full citing sentence. Null once the draft is more than 24 hours old.
+        marker:
+          type: ["string", "null"]
+          description: The citation marker as written in the citing sentence, such as "[3, 5]". Null once the draft is more than 24 hours old.
         referenceIndex:
           type: ["integer", "null"]
           description: Position of the cited entry in the draft's reference list, starting at 1
@@ -676,6 +679,12 @@ components:
           type: ["string", "null"]
         referenceTitle:
           type: ["string", "null"]
+        referenceAuthors:
+          type: ["array", "null"]
+          items:
+            type: string
+        referenceYear:
+          type: ["integer", "null"]
         doi:
           type: ["string", "null"]
         arxivId:
