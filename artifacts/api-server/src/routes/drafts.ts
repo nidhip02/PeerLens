@@ -4,6 +4,8 @@ import {
   GetDraftParams,
   GetDraftResponse,
   MarkCitationFixedParams,
+  UploadCitedSourceBody,
+  UploadCitedSourceParams,
   SendCitationFeedbackBody,
   SendCitationFeedbackParams,
   ListDraftCitationsParams,
@@ -19,6 +21,7 @@ import { enqueueDraftCheck } from "../lib/checkJob";
 import { requireConsent } from "../lib/consent";
 import { draftColumns } from "../lib/draftColumns";
 import { checkStoredPdf, createPrivateUpload, deleteStoredFile, MAX_PDF_BYTES } from "../lib/draftFiles";
+import { acceptSourceUpload, recheckWithUpload, SOURCE_UPLOAD_MESSAGES } from "../lib/sourceUpload";
 import { isSimilarDraftName } from "../lib/similarName";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -114,6 +117,8 @@ router.get("/drafts/:id/citations", async (req, res) => {
       sourceVenue: citationsTable.sourceVenue,
       citedByCount: citationsTable.citedByCount,
       fullTextStatus: citationsTable.fullTextStatus,
+      sourceBasis: citationsTable.sourceBasis,
+      rechecking: citationsTable.rechecking,
       label: citationsTable.label,
       explanation: citationsTable.explanation,
       passage: citationsTable.passage,
@@ -302,6 +307,26 @@ router.post("/drafts", requireConsent, async (req, res) => {
   enqueueDraftCheck(draft.id);
 
   res.status(201).json(GetDraftResponse.parse(draft));
+});
+
+// The user uploads a PDF of one cited paper (the same two-step upload as a
+// draft: ask for an address with POST /drafts/uploads, send the file, then
+// call this). Used for this draft only; see lib/sourceUpload.ts.
+router.post("/drafts/:id/sources", requireConsent, async (req, res) => {
+  if (!req.isAuthenticated()) return;
+  const params = UploadCitedSourceParams.safeParse(req.params);
+  const body = UploadCitedSourceBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(404).json({ error: "Draft not found" });
+    return;
+  }
+  const result = await acceptSourceUpload({ userId: req.user.id, draftId: params.data.id, referenceIndex: body.data.referenceIndex, uploadId: body.data.uploadId });
+  if (!result.ok) {
+    res.status(400).json({ error: SOURCE_UPLOAD_MESSAGES[result.problem] });
+    return;
+  }
+  void recheckWithUpload(params.data.id, body.data.referenceIndex);
+  res.status(202).end();
 });
 
 export default router;

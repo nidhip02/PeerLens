@@ -1,4 +1,4 @@
-import { citationsTable, db, draftExtractionsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
+import { citationsTable, db, draftExtractionsTable, draftSourceUploadsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
 import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { CHECK_ERRORS } from "./checkJob";
 import { deleteStoredFile } from "./draftFiles";
@@ -57,6 +57,18 @@ export async function runCleanup(): Promise<CleanupResult> {
     for (const row of deleted) logger.info(`deleted extracted text of draft id ${row.draftId}`);
   } catch {
     logger.error("could not delete extracted text");
+  }
+
+  // Text of cited papers the user uploaded for a draft: deleted with the draft's text.
+  try {
+    const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
+    const deleted = await db
+      .delete(draftSourceUploadsTable)
+      .where(inArray(draftSourceUploadsTable.draftId, expiredIds))
+      .returning({ draftId: draftSourceUploadsTable.draftId });
+    for (const draftId of new Set(deleted.map((row) => row.draftId))) logger.info(`deleted uploaded source text of draft id ${draftId}`);
+  } catch {
+    logger.error("could not delete uploaded source text");
   }
 
   // A judge's explanation can repeat words of the draft. Remove the judges'

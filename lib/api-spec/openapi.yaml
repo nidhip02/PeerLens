@@ -589,6 +589,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /drafts/{id}/sources:
+    post:
+      operationId: uploadCitedSource
+      tags: [drafts]
+      summary: Check the citations of one reference against a PDF of the cited paper that the user uploaded
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CitedSourceUploadRequest"
+      responses:
+        "202":
+          description: The PDF was read and the citations are being checked again
+        "400":
+          description: The file cannot be used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/metrics:
     get:
       operationId: getMetrics
@@ -985,9 +1017,18 @@ components:
         citationMarkersMissed:
           type: ["integer", "null"]
           description: Citations seen in the text that could not be linked to an entry of the reference list.
+    CitedSourceUploadRequest:
+      type: object
+      required: [referenceIndex, uploadId]
+      properties:
+        referenceIndex:
+          type: integer
+        uploadId:
+          type: string
+          description: From the upload address request (the same two-step upload as a draft).
     Citation:
       type: object
-      required: [id, position, page, citingSentence, marker, referenceIndex, referenceText, referenceTitle, referenceAuthors, referenceYear, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules, fixed, feedback]
+      required: [sourceBasis, rechecking, id, position, page, citingSentence, marker, referenceIndex, referenceText, referenceTitle, referenceAuthors, referenceYear, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules, fixed, feedback]
       properties:
         id:
           type: integer
@@ -1074,6 +1115,13 @@ components:
             - type: "null"
         fullTextStatus:
           $ref: "#/components/schemas/FullTextStatus"
+        sourceBasis:
+          type: ["string", "null"]
+          enum: [full_text, abstract, uploaded, null]
+          description: What the passage comes from. "abstract" means the full text is not openly available.
+        rechecking:
+          type: boolean
+          description: True while the citation is checked again against a PDF the user uploaded.
         passage:
           type: ["string", "null"]
           description: Word for word from the source. Pieces that are not next to each other are separated by " […] ".

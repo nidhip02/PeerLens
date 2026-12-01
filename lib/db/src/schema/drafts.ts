@@ -1,5 +1,6 @@
-import { index, integer, jsonb, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
+import type { SourceParagraph } from "./sources";
 
 export const DRAFT_STATUSES = ["uploaded", "checking", "done", "failed"] as const;
 export type DraftStatus = (typeof DRAFT_STATUSES)[number];
@@ -75,6 +76,27 @@ export const draftExtractionsTable = pgTable("draft_extractions", {
   references: jsonb("references").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Text of a cited paper that the user uploaded for one reference of one draft.
+// The PDF itself is deleted as soon as its text has been read. Like the
+// extracted text of the draft, this row is private to the user, is never
+// shared with other drafts or users, and is deleted by the hourly cleanup
+// once the draft is past delete_after (or with the draft / account).
+export const draftSourceUploadsTable = pgTable(
+  "draft_source_uploads",
+  {
+    id: serial("id").primaryKey(),
+    draftId: integer("draft_id")
+      .notNull()
+      .references(() => draftsTable.id, { onDelete: "cascade" }),
+    // Which entry of the draft's reference list this paper is.
+    referenceIndex: integer("reference_index").notNull(),
+    paragraphs: jsonb("paragraphs").$type<SourceParagraph[]>().notNull(),
+    pageCount: integer("page_count"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("draft_source_uploads_draft_ref_unique").on(table.draftId, table.referenceIndex)],
+);
 
 export type InsertDraft = typeof draftsTable.$inferInsert;
 export type Draft = typeof draftsTable.$inferSelect;

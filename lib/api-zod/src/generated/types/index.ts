@@ -19,6 +19,8 @@ export * from './citationLabel';
 export * from './citationLabelRule';
 export * from './citationMismatchType';
 export * from './citationReferenceKind';
+export * from './citationSourceBasis';
+export * from './citedSourceUploadRequest';
 export * from './cleanupResult';
 export * from './consentInput';
 export * from './consentStatus';

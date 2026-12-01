@@ -5,7 +5,7 @@ import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
-import { decideLabel, judgeCitations, judgeRules } from "./judges";
+import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
 import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION } from "./passages";
 import { checkReferencesExist } from "./sources/existence";
 import { FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
@@ -197,10 +197,11 @@ async function checkDraft(draftId: number) {
           const unreadable = reference.fullText && reference.fullText.status !== "stored" ? reference.fullText.status : null;
           const passage = passages.results[i];
           const found = passage?.status === "found" ? passage : null;
+          const basis = reference.fullText?.status === "stored" ? (reference.fullText.kind === "abstract" ? ("abstract" as const) : ("full_text" as const)) : null;
           const noPassageExplanation =
             unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION
             : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION
-            : passage?.status === "none" ? NO_PASSAGE_EXPLANATION
+            : passage?.status === "none" ? (basis === "abstract" ? EXPLANATIONS.abstractNoPassage : NO_PASSAGE_EXPLANATION)
             : passage?.status === "error" ? PASSAGE_ERROR_EXPLANATION
             : null;
           const decision = decideLabel(
@@ -210,6 +211,7 @@ async function checkDraft(draftId: number) {
               referenceKind: reference.kind,
               noPassageExplanation,
               hasPassage: found !== null,
+              basis,
               answers: judged.answers[i],
             },
             rules,
@@ -238,6 +240,7 @@ async function checkDraft(draftId: number) {
             citedByCount: reference.trust?.citedByCount ?? null,
             fullTextStatus: reference.fullText?.status ?? null,
             sourceTextKey: reference.fullText?.status === "stored" ? reference.fullText.sourceKey : null,
+            sourceBasis: basis,
             label: decision.label,
             explanation: decision.explanation,
             labelRule: decision.rule,

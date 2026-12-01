@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useListDraftCitations, getListDraftCitationsQueryKey, useMarkCitationFixed, useSendCitationFeedback, type Citation } from "@workspace/api-client-react";
+import { useListDraftCitations, getListDraftCitationsQueryKey, requestDraftUpload, uploadCitedSource, useMarkCitationFixed, useSendCitationFeedback, type Citation } from "@workspace/api-client-react";
 import { ChevronDown, ExternalLink, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,6 +162,49 @@ function RowActions({ c, draftId }: { c: Citation; draftId: number }) {
   );
 }
 
+// Lets the user add a PDF of the cited paper (for papers that are not openly
+// available). It is used for this check only and deleted with the draft.
+function UploadSource({ c, draftId }: { c: Citation; draftId: number }) {
+  const queryClient = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (c.referenceIndex === null || !c.citingSentence || c.sourceBasis === "uploaded") return null;
+  if (c.label !== "couldnt_check" && c.sourceBasis !== "abstract") return null;
+  const referenceIndex = c.referenceIndex;
+
+  async function send(file: File) {
+    setError(null);
+    if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) return setError("Only PDF files can be uploaded.");
+    if (file.size > 20 * 1024 * 1024) return setError("This file is larger than 20 MB.");
+    setBusy(true);
+    try {
+      const ticket = await requestDraftUpload({ filename: file.name, sizeBytes: file.size, contentType: file.type });
+      const sent = await fetch(ticket.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      if (!sent.ok) throw new Error("upload failed");
+      await uploadCitedSource(draftId, { referenceIndex, uploadId: ticket.uploadId });
+      await queryClient.invalidateQueries({ queryKey: getListDraftCitationsQueryKey(draftId) });
+    } catch (e) {
+      const message = (e as { data?: { error?: unknown } } | null)?.data?.error;
+      setError(typeof message === "string" ? message : "The upload did not finish. Please try again.");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-border pt-3 text-sm" data-testid={`panel-upload-source-${c.id}`}>
+      <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} onChange={(e) => e.target.files?.[0] && void send(e.target.files[0])} />
+      <Button variant="outline" size="sm" className="rounded-sm" disabled={busy} onClick={() => input.current?.click()} data-testid={`button-upload-source-${c.id}`}>
+        {busy ? "Uploading…" : "Upload a PDF of this paper"}
+      </Button>
+      <p className="mt-2 text-xs text-muted-foreground">If you can download it (for example through the Cornell Library), we compare your sentence with it. The file is only used for this check, never shared, and deleted with your draft within 24 hours.</p>
+      {error && <p role="alert" className="mt-2 text-red-800" data-testid={`text-upload-source-error-${c.id}`}>{error}</p>}
+    </div>
+  );
+}
+
 function Row({ c, draftId }: { c: Citation; draftId: number }) {
   const [open, setOpen] = useState(false);
   const label = labelOf(c);
@@ -242,7 +285,7 @@ function Row({ c, draftId }: { c: Citation; draftId: number }) {
               </div>
               <div className="bg-card p-4">
                 <p className={cn(mono, "text-muted-foreground")}>
-                  Passage from the source{c.passageLocation ? ` · ${c.passageLocation}` : ""}
+                  {c.sourceBasis === "abstract" ? "Abstract of the source (full text not available)" : c.sourceBasis === "uploaded" ? "Passage from the PDF you uploaded" : "Passage from the source"}{c.passageLocation ? ` · ${c.passageLocation}` : ""}
                 </p>
                 <p className="mt-2 font-serif text-[15px] leading-relaxed" data-testid={`text-passage-${c.id}`}>{c.passage}</p>
                 <p className="mt-2 text-xs text-muted-foreground">Copied word for word from the source. […] marks text that was left out between two pieces.</p>
@@ -251,13 +294,25 @@ function Row({ c, draftId }: { c: Citation; draftId: number }) {
           )}
         </div>
       )}
+      {c.rechecking ? (
+        <p className="mt-4 border-t border-border pt-3 text-sm text-muted-foreground" data-testid={`text-rechecking-${c.id}`}>Checking this citation against the PDF you uploaded…</p>
+      ) : (
+        <UploadSource c={c} draftId={draftId} />
+      )}
       <RowActions c={c} draftId={draftId} />
     </li>
   );
 }
 
 export function CitationResults({ draftId }: { draftId: number }) {
-  const q = useListDraftCitations(draftId, { query: { queryKey: getListDraftCitationsQueryKey(draftId), retry: false } });
+  const q = useListDraftCitations(draftId, {
+    query: {
+      queryKey: getListDraftCitationsQueryKey(draftId),
+      retry: false,
+      // While a citation is being checked against an uploaded PDF, look again every few seconds.
+      refetchInterval: (query) => (query.state.data?.some((c) => c.rechecking) ? 3000 : false),
+    },
+  });
   const [filter, setFilter] = useState<Label | "all">("all");
   const [search, setSearch] = useState("");
 

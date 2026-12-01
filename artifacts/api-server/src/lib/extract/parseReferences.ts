@@ -14,6 +14,8 @@ export interface FullTextInfo {
   paragraphCount: number | null;
   sentenceCount: number | null;
   fetchedFrom: string | null;
+  // "abstract" when only the abstract of the source is stored.
+  kind?: "full_text" | "abstract";
 }
 
 export interface TrustSignals {

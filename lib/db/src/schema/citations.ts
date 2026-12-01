@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { draftsTable } from "./drafts";
 import { EXISTENCE_STATUSES, FULL_TEXT_STATUSES, RETRACTION_STATUSES, SOURCE_TYPES, type RetractionNotice } from "./sources";
 
@@ -27,6 +27,13 @@ export const LABEL_RULES = [
   "unsure", // everything else
 ] as const;
 export type LabelRule = (typeof LABEL_RULES)[number];
+
+// What the passage of a citation was taken from.
+//  - full_text: the open-access full text of the source.
+//  - abstract: only the abstract (the full text is not openly available).
+//  - uploaded: a PDF of the source that the user uploaded for this draft.
+export const SOURCE_BASES = ["full_text", "abstract", "uploaded"] as const;
+export type SourceBasis = (typeof SOURCE_BASES)[number];
 
 // One AI judge's answer about one citation.
 export interface JudgeAnswer {
@@ -93,6 +100,9 @@ export const citationsTable = pgTable(
     // if not, why. Null: not tried (the source was not found).
     fullTextStatus: text("full_text_status", { enum: FULL_TEXT_STATUSES }),
     sourceTextKey: text("source_text_key"),
+    sourceBasis: text("source_basis", { enum: SOURCE_BASES }),
+    // True while the citation is being checked again against a PDF the user uploaded.
+    rechecking: boolean("rechecking").notNull().default(false),
     // The passage in the source that relates to the citing sentence. Always
     // built by the app from stored sentences of the source (source_texts),
     // never written by the AI model. Pieces that are not next to each other

@@ -250,6 +250,8 @@ export const ListDraftCitationsResponseItem = zod.object({
   "mismatchMinConfidence": zod.number()
 }),zod.null()]),
   "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.'),
+  "sourceBasis": zod.union([zod.literal('full_text'),zod.literal('abstract'),zod.literal('uploaded'),zod.literal(null)]).nullable().describe('What the passage comes from. "abstract" means the full text is not openly available.'),
+  "rechecking": zod.boolean().describe('True while the citation is checked again against a PDF the user uploaded.'),
   "passage": zod.string().nullable().describe('Word for word from the source. Pieces that are not next to each other are separated by " […] ".'),
   "passageLocation": zod.string().nullable().describe('Page of the source, such as "Page 4"'),
   "passageSentenceIds": zod.array(zod.string()).nullable().describe('The stored sentences the passage is made of, such as P3-S2'),
@@ -454,6 +456,21 @@ export const MarkCitationFixedParams = zod.object({
 })
 
 export const MarkCitationFixedResponse = zod.void()
+
+
+/**
+ * @summary Check the citations of one reference against a PDF of the cited paper that the user uploaded
+ */
+export const UploadCitedSourceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const UploadCitedSourceBody = zod.object({
+  "referenceIndex": zod.int(),
+  "uploadId": zod.string().describe('From the upload address request (the same two-step upload as a draft).')
+})
+
+export const UploadCitedSourceResponse = zod.void()
 
 
 /**

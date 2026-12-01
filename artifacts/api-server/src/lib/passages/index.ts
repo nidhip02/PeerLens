@@ -1,4 +1,4 @@
-import { db, sourceTextsTable } from "@workspace/db";
+import { db, draftSourceUploadsTable, sourceTextsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { llmConfigured } from "../llm";
 import { findPassage, squashedSource, type PassageResult } from "./find";
@@ -40,11 +40,16 @@ export async function findPassages(requests: PassageRequest[]): Promise<{ result
     if (!request.sourceKey) continue;
     let source = sources.get(request.sourceKey);
     if (source === undefined) {
-      const [row] = await db
-        .select({ paragraphs: sourceTextsTable.paragraphs })
-        .from(sourceTextsTable)
-        .where(and(eq(sourceTextsTable.sourceKey, request.sourceKey), eq(sourceTextsTable.status, "stored")))
-        .catch(() => []);
+      // "upload:<id>" is a paper the user uploaded for their own draft.
+      const uploadId = request.sourceKey.startsWith("upload:") ? Number(request.sourceKey.slice(7)) : null;
+      const [row] =
+        uploadId !== null
+          ? await db.select({ paragraphs: draftSourceUploadsTable.paragraphs }).from(draftSourceUploadsTable).where(eq(draftSourceUploadsTable.id, uploadId)).catch(() => [])
+          : await db
+              .select({ paragraphs: sourceTextsTable.paragraphs })
+              .from(sourceTextsTable)
+              .where(and(eq(sourceTextsTable.sourceKey, request.sourceKey), eq(sourceTextsTable.status, "stored")))
+              .catch(() => []);
       source = row?.paragraphs ? { index: buildIndex(row.paragraphs), text: squashedSource(row.paragraphs) } : null;
       sources.set(request.sourceKey, source);
     }

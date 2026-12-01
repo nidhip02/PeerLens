@@ -1,4 +1,4 @@
-import type { CitationLabel, JudgeAnswer, LabelRule, MismatchType } from "@workspace/db";
+import type { CitationLabel, JudgeAnswer, LabelRule, MismatchType, SourceBasis } from "@workspace/db";
 import type { JudgeRules } from "./config";
 
 // Step 7: the label of a citation. Plain rules in a fixed order; the AI
@@ -15,6 +15,9 @@ export const EXPLANATIONS = {
   notJudged: "This citation wasn't compared with its source (the AI service isn't set up or didn't answer). Try again later.",
   unsure: "The AI judges weren't sure, or didn't agree, that the passage says what the sentence claims. Read the passage yourself.",
   matches: "All AI judges read the passage as saying what the sentence claims. Read the passage yourself to confirm.",
+  abstractOnlyMatches: "All AI judges read the abstract as saying what the sentence claims. Only the abstract could be compared, because the full text isn't openly available. Read the paper to confirm.",
+  abstractOnlyUnsure: "Only the abstract of this source could be compared, because the full text isn't openly available, and it doesn't settle the claim. Check the full paper through the Cornell Library.",
+  abstractNoPassage: "The abstract doesn't cover what this sentence says, and the full text isn't openly available. Check the full paper through the Cornell Library.",
   // Used once the judge's own sentence is deleted with the draft text.
   mismatchAfterDeletion: "The AI judges found that the passage doesn't say what the sentence claims. Their explanation was deleted with your draft text after 24 hours.",
 } as const;
@@ -27,6 +30,10 @@ export interface CitationFacts {
   // 6). Null when there is a passage.
   noPassageExplanation: string | null;
   hasPassage: boolean;
+  // What the passage comes from. With "abstract", a claim that is missing from
+  // the passage proves nothing (it may be in the body of the paper), so
+  // "not mentioned" is never enough for "Citation not supported".
+  basis?: SourceBasis | null;
   // The judges' answers, or null when the judges were not asked.
   answers: JudgeAnswer[] | null;
 }
@@ -63,21 +70,24 @@ export function decideLabel(facts: CitationFacts, rules: JudgeRules): Decision {
     const average = mismatches.reduce((sum, a) => sum + (a.confidence ?? 0), 0) / mismatches.length;
     if (average >= rules.mismatchMinConfidence) {
       // The most common type; on a tie, the type of the earliest judge.
+      const abstractOnly = facts.basis === "abstract";
       const counts = new Map<MismatchType, number>();
       for (const a of mismatches) if (a.mismatchType) counts.set(a.mismatchType, (counts.get(a.mismatchType) ?? 0) + 1);
       let type: MismatchType | null = null;
       for (const [candidate, count] of counts) if (type === null || count > counts.get(type)!) type = candidate;
       // Judge 1's sentence, or the next judge's if judge 1 did not say "mismatch".
       const explanation = mismatches.find((a) => a.explanation)?.explanation ?? EXPLANATIONS.mismatchAfterDeletion;
-      return done("citation_not_supported", "mismatch", explanation, type);
+      // A claim the abstract does not mention may still be in the paper itself.
+      if (abstractOnly && (type === null || type === "not mentioned")) return done("couldnt_check", "unsure", EXPLANATIONS.abstractOnlyUnsure);
+      return done("citation_not_supported", "mismatch", abstractOnly ? explanation + " (Compared with the abstract only; the full text isn't openly available.)" : explanation, type);
     }
   }
 
   // 5. Every judge says "matches" (or 2 of 3, if the rule is set to majority).
   const matches = facts.answers.filter((a) => a.verdict === "matches").length;
   const needed = rules.exactPassageRule === "majority" ? 2 : 3;
-  if (facts.answers.length === 3 && matches >= needed) return done("exact_passage", "match", EXPLANATIONS.matches);
+  if (facts.answers.length === 3 && matches >= needed) return done("exact_passage", "match", facts.basis === "abstract" ? EXPLANATIONS.abstractOnlyMatches : EXPLANATIONS.matches);
 
   // 6. Everything else.
-  return done("couldnt_check", "unsure", EXPLANATIONS.unsure);
+  return done("couldnt_check", "unsure", facts.basis === "abstract" ? EXPLANATIONS.abstractOnlyUnsure : EXPLANATIONS.unsure);
 }

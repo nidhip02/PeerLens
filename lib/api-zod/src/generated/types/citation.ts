@@ -11,6 +11,7 @@ import type { CitationLabel } from './citationLabel';
 import type { CitationLabelRule } from './citationLabelRule';
 import type { CitationMismatchType } from './citationMismatchType';
 import type { CitationReferenceKind } from './citationReferenceKind';
+import type { CitationSourceBasis } from './citationSourceBasis';
 import type { FullTextStatus } from './fullTextStatus';
 import type { JudgeAnswer } from './judgeAnswer';
 import type { JudgeRules } from './judgeRules';
@@ -104,6 +105,13 @@ export interface Citation {
   judgeAnswers: JudgeAnswer[] | null;
   judgeRules: JudgeRules | null;
   fullTextStatus: FullTextStatus | null;
+  /**
+     * What the passage comes from. "abstract" means the full text is not openly available.
+     * @nullable
+     */
+  sourceBasis: CitationSourceBasis;
+  /** True while the citation is checked again against a PDF the user uploaded. */
+  rechecking: boolean;
   /**
      * Word for word from the source. Pieces that are not next to each other are separated by " […] ".
      * @nullable

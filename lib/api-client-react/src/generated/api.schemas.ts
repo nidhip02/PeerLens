@@ -89,6 +89,12 @@ export interface Draft {
   citationMarkersMissed: number | null;
 }
 
+export interface CitedSourceUploadRequest {
+  referenceIndex: number;
+  /** From the upload address request (the same two-step upload as a draft). */
+  uploadId: string;
+}
+
 /**
  * The user's answer to "Was this label right?".
  * @nullable
@@ -168,6 +174,19 @@ export const CitationMismatchType = {
   strength_of_wording: 'strength of wording',
   wrong_population_or_setting: 'wrong population or setting',
   not_mentioned: 'not mentioned',
+} as const;
+
+/**
+ * What the passage comes from. "abstract" means the full text is not openly available.
+ * @nullable
+ */
+export type CitationSourceBasis = typeof CitationSourceBasis[keyof typeof CitationSourceBasis] | null;
+
+
+export const CitationSourceBasis = {
+  full_text: 'full_text',
+  abstract: 'abstract',
+  uploaded: 'uploaded',
 } as const;
 
 /**
@@ -392,6 +411,13 @@ export interface Citation {
   judgeAnswers: JudgeAnswer[] | null;
   judgeRules: JudgeRules | null;
   fullTextStatus: FullTextStatus | null;
+  /**
+     * What the passage comes from. "abstract" means the full text is not openly available.
+     * @nullable
+     */
+  sourceBasis: CitationSourceBasis;
+  /** True while the citation is checked again against a PDF the user uploaded. */
+  rechecking: boolean;
   /**
      * Word for word from the source. Pieces that are not next to each other are separated by " […] ".
      * @nullable

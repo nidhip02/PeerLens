@@ -75,6 +75,9 @@ export const sourcesTable = pgTable("sources", {
 export type Source = typeof sourcesTable.$inferSelect;
 
 export const FULL_TEXT_STATUSES = ["stored", "no_open_version", "fetch_failed"] as const;
+export const SOURCE_TEXT_KINDS = ["full_text", "abstract"] as const;
+export type SourceTextKind = (typeof SOURCE_TEXT_KINDS)[number];
+
 export type FullTextStatus = (typeof FULL_TEXT_STATUSES)[number];
 
 // One paragraph of a source's body, split into numbered sentences.
@@ -99,6 +102,10 @@ export const sourceTextsTable = pgTable("source_texts", {
   id: serial("id").primaryKey(),
   sourceKey: text("source_key").notNull().unique(),
   status: text("status", { enum: FULL_TEXT_STATUSES }).notNull(),
+  // "abstract": the full text is not open, so only the work's public abstract
+  // is stored (one paragraph). It is looked at again after 30 days in case a
+  // full text has become available.
+  kind: text("kind", { enum: SOURCE_TEXT_KINDS }).notNull().default("full_text"),
   // For fetch_failed: timeout, refused, too_large, not_a_pdf, unreadable,
   // too_long, no_text, wrong_document.
   problem: text("problem"),

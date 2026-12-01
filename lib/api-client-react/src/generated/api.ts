@@ -30,6 +30,7 @@ import type {
   BeginBrowserLoginParams,
   Citation,
   CitationFeedbackInput,
+  CitedSourceUploadRequest,
   CleanupResult,
   ConsentInput,
   ConsentStatus,
@@ -2226,6 +2227,95 @@ export const useMarkCitationFixed = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getMarkCitationFixedMutationOptions(options), queryClient);
+    }
+
+export const getUploadCitedSourceUrl = (id: number,) => {
+
+
+
+
+  return `/api/drafts/${id}/sources`
+}
+
+/**
+ * @summary Check the citations of one reference against a PDF of the cited paper that the user uploaded
+ */
+export const uploadCitedSource = async (id: number,
+    citedSourceUploadRequest: CitedSourceUploadRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getUploadCitedSourceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(citedSourceUploadRequest)
+  }
+);}
+
+
+
+
+
+export const getUploadCitedSourceMutationKey = () => ['uploadCitedSource'] as const;
+
+export const getUploadCitedSourceMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCitedSource>>, TError,UploadCitedSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadCitedSource>>, TError,UploadCitedSourceMutationVariables, TContext> => {
+
+const mutationKey = getUploadCitedSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadCitedSource>>, UploadCitedSourceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  uploadCitedSource(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadCitedSourceMutationResult = NonNullable<Awaited<ReturnType<typeof uploadCitedSource>>>
+    export type UploadCitedSourceMutationBody = BodyType<CitedSourceUploadRequest>
+    export type UploadCitedSourceMutationError = ErrorType<ErrorEnvelope>
+    export type UploadCitedSourceMutationVariables = {id: number;data: BodyType<CitedSourceUploadRequest>}
+
+    /**
+ * @summary Check the citations of one reference against a PDF of the cited paper that the user uploaded
+ */
+export const useUploadCitedSource = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCitedSource>>, TError,UploadCitedSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadCitedSource>>,
+        TError,
+        UploadCitedSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadCitedSourceMutationOptions(options), queryClient);
     }
 
 export const getGetMetricsUrl = () => {

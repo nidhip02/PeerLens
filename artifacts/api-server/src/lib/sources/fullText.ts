@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { extractSourceText, PdfTooLongError, PdfUnreadableError } from "../extract";
 import type { FullTextInfo, ParsedReference } from "../extract/parseReferences";
 import { semanticScholarOpenPdfs } from "./catalogues";
+import { abstractParagraphs, findAbstract } from "./abstracts";
 import { webLookupLinks } from "./webLookup";
 import { DownloadError, downloadPdf, LookupFailedError } from "./http";
 import { containedSimilarity, normalise } from "./similarity";
@@ -67,6 +68,7 @@ const infoColumns = {
   sentenceCount: sourceTextsTable.sentenceCount,
   fetchedFrom: sourceTextsTable.fetchedFrom,
   checkedAt: sourceTextsTable.checkedAt,
+  kind: sourceTextsTable.kind,
 };
 
 const failed = (sourceKey: string | null, problem: string): FullTextInfo => ({
@@ -83,6 +85,7 @@ async function save(info: FullTextInfo, paragraphs: unknown[] | null) {
     paragraphCount: info.paragraphCount,
     sentenceCount: info.sentenceCount,
     fetchedFrom: info.fetchedFrom,
+    kind: info.kind ?? ("full_text" as const),
     checkedAt: new Date(),
   };
   await db.insert(sourceTextsTable).values({ sourceKey: info.sourceKey, ...values }).onConflictDoUpdate({ target: sourceTextsTable.sourceKey, set: values });
@@ -151,7 +154,11 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   if (bySourceKey.size > 0) {
     for (const known of await db.select(infoColumns).from(sourceTextsTable).where(inArray(sourceTextsTable.sourceKey, [...bySourceKey.keys()]))) {
       const age = now - known.checkedAt.getTime();
-      const fresh = known.status === "stored" || (known.status === "no_open_version" ? age < NO_OPEN_VERSION_RECHECK_MS : age < FAILED_RECHECK_MS);
+      // An abstract stands in for a full text that was not open: look again after a month.
+      const fresh =
+        known.status === "stored" ? known.kind === "full_text" || age < NO_OPEN_VERSION_RECHECK_MS
+        : known.status === "no_open_version" ? age < NO_OPEN_VERSION_RECHECK_MS
+        : age < FAILED_RECHECK_MS;
       if (!fresh) continue;
       const { checkedAt: _checkedAt, ...info } = known;
       results.set(known.sourceKey, info);
@@ -175,6 +182,25 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
       // Left as they are: those sources are reported as "could not ask" below.
     }
   }
+
+  // No full text: keep the abstract instead, if a catalogue has one. The
+  // original outcome stays if there is none or the catalogues cannot be asked.
+  const abstractInstead = async (key: string, row: Source, outcome: FullTextInfo): Promise<FullTextInfo> => {
+    try {
+      const found = await findAbstract(row);
+      if (!found) return outcome;
+      const paragraphs = abstractParagraphs(found.text);
+      const info: FullTextInfo = {
+        status: "stored", sourceKey: key, problem: null, pageCount: 1, paragraphCount: 1, sentenceCount: paragraphs[0].sentences.length,
+        fetchedFrom: "abstract from " + found.from, kind: "abstract",
+      };
+      await save(info, paragraphs);
+      return info;
+    } catch (error) {
+      if (error instanceof LookupFailedError) return outcome;
+      throw error;
+    }
+  };
 
   let next = 0;
   await Promise.all(
@@ -218,7 +244,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
             if (links.length === 0) {
               const info: FullTextInfo = { status: "no_open_version", sourceKey: key, problem: null, pageCount: null, paragraphCount: null, sentenceCount: null, fetchedFrom: null };
               await save(info, null);
-              results.set(key, info);
+              results.set(key, await abstractInstead(key, row, info));
               continue;
             }
           }
@@ -227,8 +253,13 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
             const extra = known().filter((link) => !links.includes(link));
             if (extra.length > 0) result = await fetchOne(row, key, extra);
           }
-          await save(result.info, result.paragraphs);
-          results.set(key, result.info);
+          if (result.info.status === "stored") {
+            await save(result.info, result.paragraphs);
+            results.set(key, result.info);
+          } else {
+            await save(result.info, result.paragraphs);
+            results.set(key, await abstractInstead(key, row, result.info));
+          }
           continue;
         } catch {
           results.set(key, failed(key, "unreadable"));
