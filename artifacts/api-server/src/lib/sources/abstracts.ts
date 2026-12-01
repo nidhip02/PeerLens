@@ -1,11 +1,14 @@
 import { CONTACT_EMAIL } from "../contact";
 import { splitSentences } from "../extract/citations";
 import { LookupFailedError, politeGet } from "./http";
+import { landingPageForDoi, plainText } from "./landingPage";
 
 // Fallback of step 5: when the full text of a source is not openly available,
 // use its public abstract, which the catalogues publish for almost every
-// paper. It is stored like a one-paragraph source text, marked as an abstract,
-// so the same passage search and judges work on it. Results that rest on an
+// paper. Tried in order: Semantic Scholar, OpenAlex, Crossref (publishers
+// deposit abstracts there that the other two had to remove), and last the
+// paper's own landing page (its citation_abstract tag). It is stored like a
+// one-paragraph source text, marked as an abstract, so the same passage search and judges work on it. Results that rest on an
 // abstract are labelled as such and judged more carefully (see decide.ts).
 
 const MIN_CHARACTERS = 200;
@@ -21,7 +24,7 @@ function parseJson(body: string): any {
 
 export interface AbstractText {
   text: string;
-  from: "semanticscholar" | "openalex";
+  from: "semanticscholar" | "openalex" | "crossref" | "europepmc" | "landing page";
 }
 
 // OpenAlex lists abstracts as { word: [positions] }.
@@ -57,13 +60,44 @@ async function openAlexAbstract(id: { openalexId: string | null; doi: string | n
   return fromInvertedIndex(parseJson(answer.body)?.abstract_inverted_index);
 }
 
+async function europePmcAbstract(doi: string): Promise<string | null> {
+  const query = encodeURIComponent(`DOI:"${doi}"`);
+  const answer = await politeGet("europepmc", `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${query}&format=json&resultType=core&pageSize=1`);
+  if (answer.status !== 200) throw new LookupFailedError("europepmc");
+  const text = parseJson(answer.body)?.resultList?.result?.[0]?.abstractText;
+  return typeof text === "string" ? text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : null;
+}
+
+async function crossrefAbstract(doi: string): Promise<string | null> {
+  const answer = await politeGet("crossref", `https://api.crossref.org/works/${encodeURIComponent(doi)}?mailto=${encodeURIComponent(CONTACT_EMAIL)}`);
+  if (answer.status === 404) return null;
+  if (answer.status !== 200) throw new LookupFailedError("crossref");
+  const text = parseJson(answer.body)?.message?.abstract;
+  // Crossref abstracts are JATS XML: <jats:title>Abstract</jats:title><jats:p>...</jats:p>
+  return typeof text === "string" ? plainText(text.replace(/<jats:title>[\s\S]*?<\/jats:title>/gi, " ")).replace(/^abstract[\s:.-]+/i, "") || null : null;
+}
+
+// The landing page only counts if it names the same paper (checked inside).
+async function landingPageAbstract(doi: string, title: string | null): Promise<string | null> {
+  return (await landingPageForDoi(doi, title))?.abstract ?? null;
+}
+
 // The abstract of one source, or null if no catalogue has a usable one.
 // Throws LookupFailedError only if nothing was found and a catalogue could not be asked.
-export async function findAbstract(source: { doi: string | null; openalexId: string | null }): Promise<AbstractText | null> {
+export async function findAbstract(source: { doi: string | null; openalexId: string | null; title?: string | null }): Promise<AbstractText | null> {
   let couldNotAsk: LookupFailedError | null = null;
-  const tries: [AbstractText["from"], () => Promise<string | null>][] = [
-    ...(source.doi ? ([["semanticscholar", () => semanticScholarAbstract(source.doi!)]] as [AbstractText["from"], () => Promise<string | null>][]) : []),
+  type Try = [AbstractText["from"], () => Promise<string | null>];
+  const doi = source.doi;
+  const tries: Try[] = [
+    ...(doi ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
     ["openalex", () => openAlexAbstract(source)],
+    ...(doi
+      ? ([
+          ["crossref", () => crossrefAbstract(doi)],
+          ["europepmc", () => europePmcAbstract(doi)],
+          ["landing page", () => landingPageAbstract(doi, source.title ?? null)],
+        ] as Try[])
+      : []),
   ];
   for (const [from, ask] of tries) {
     try {
