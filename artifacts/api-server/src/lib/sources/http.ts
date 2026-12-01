@@ -6,12 +6,62 @@ import { CONTACT_EMAIL } from "../contact";
 // Nothing about a request is ever logged: the address contains the title of
 // a reference from a draft.
 
-export type Catalogue = "crossref" | "openalex" | "arxiv" | "doi.org" | "semanticscholar" | "unpaywall" | "europepmc";
+export type Catalogue =
+  | "crossref"
+  | "openalex"
+  | "arxiv"
+  | "doi.org"
+  | "semanticscholar"
+  | "unpaywall"
+  | "europepmc"
+  | "core"
+  | "hal"
+  | "websearch";
 
 // Pause after each request to the same catalogue.
 // Crossref allows 3 a second; arXiv asks for one every 3 seconds.
 // Semantic Scholar allows about one a second without a key.
-const PAUSE_MS: Record<Catalogue, number> = { crossref: 500, openalex: 150, arxiv: 3000, "doi.org": 200, semanticscholar: 1100, unpaywall: 200, europepmc: 200 };
+// CORE allows 5 single requests per 10 seconds without a key; Brave 1 a second on its smallest plan.
+const PAUSE_MS: Record<Catalogue, number> = {
+  crossref: 500,
+  openalex: 150,
+  arxiv: 3000,
+  "doi.org": 200,
+  semanticscholar: 1100,
+  unpaywall: 200,
+  europepmc: 200,
+  core: 2100,
+  hal: 300,
+  websearch: 1100,
+};
+
+// Optional API keys. Each one raises a free allowance; none is required.
+//  - SEMANTIC_SCHOLAR_API_KEY: without it every app shares one small pool and
+//    gets "too many requests" often (free key: semanticscholar.org/product/api).
+//  - CORE_API_KEY: CORE (open copies from university repositories) works
+//    without one; a registered key is faster (core.ac.uk/services/api).
+//  - BRAVE_SEARCH_API_KEY: the web search used as a last resort. Brave has no
+//    free plan any more, but every plan includes $5 of credit a month (about
+//    1,000 searches); a card is needed to sign up (brave.com/search/api).
+function keyHeaders(catalogue: Catalogue): Record<string, string> {
+  const env = (name: string) => process.env[name]?.trim() || null;
+  if (catalogue === "semanticscholar") {
+    const key = env("SEMANTIC_SCHOLAR_API_KEY");
+    return key ? { "x-api-key": key } : {};
+  }
+  if (catalogue === "core") {
+    const key = env("CORE_API_KEY");
+    return key ? { Authorization: `Bearer ${key}` } : {};
+  }
+  if (catalogue === "websearch") {
+    const key = env("BRAVE_SEARCH_API_KEY");
+    return key ? { "X-Subscription-Token": key } : {};
+  }
+  return {};
+}
+
+// Whether an optional service can be used at all.
+export const hasKey = (name: "CORE_API_KEY" | "BRAVE_SEARCH_API_KEY" | "SEMANTIC_SCHOLAR_API_KEY") => !!process.env[name]?.trim();
 const ATTEMPTS = 4;
 const TIMEOUT_MS = 20_000;
 
@@ -63,6 +113,7 @@ export async function politeGet(catalogue: Catalogue, url: string, jsonBody?: un
           headers: {
             "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})`,
             Accept: "application/json, application/atom+xml",
+            ...keyHeaders(catalogue),
             ...(jsonBody === undefined ? {} : { "Content-Type": "application/json" }),
           },
           signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -99,7 +150,7 @@ export class DownloadError extends Error {
 }
 
 // A link from a catalogue must be an ordinary public web address.
-function publicAddress(url: string): URL | null {
+export function publicAddress(url: string): URL | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -151,4 +202,128 @@ export async function downloadPdf(url: string, timeoutMs: number, maxBytes: numb
       throw new DownloadError(name === "TimeoutError" || name === "AbortError" ? "timeout" : "refused");
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// Reading one public web page (a paper's landing page), politely.
+//
+// Used only to read the standard bibliographic tags that publishers and
+// repositories put in their pages for Google Scholar (citation_abstract,
+// citation_pdf_url, ...). Rules: the site's robots.txt is obeyed, one page at
+// a time per site, a size limit, and nothing is retried. A page that refuses
+// us (bot protection, sign-in) is simply left alone.
+
+const PAGE_TIMEOUT_MS = 15_000;
+const MAX_PAGE_BYTES = 3 * 1024 * 1024;
+const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000;
+const robotsCache = new Map<string, { rules: string[]; at: number }>();
+
+// The Disallow rules that apply to us: the group for "PeerLens" if there is
+// one, otherwise the group for "*".
+export function disallowRules(robots: string): string[] {
+  const groups: { agents: string[]; rules: string[] }[] = [];
+  let current: { agents: string[]; rules: string[] } | null = null;
+  let lastWasAgent = false;
+  for (const rawLine of robots.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*/, "").trim();
+    const match = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if (!match) continue;
+    const field = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (field === "user-agent") {
+      if (!current || !lastWasAgent) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(value.toLowerCase());
+      lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (current && field === "disallow" && value) current.rules.push(value);
+    }
+  }
+  const ours = groups.find((g) => g.agents.some((a) => a.includes("peerlens")));
+  return (ours ?? groups.find((g) => g.agents.includes("*")))?.rules ?? [];
+}
+
+export function pathAllowed(rules: string[], path: string): boolean {
+  return !rules.some((rule) => {
+    // "*" matches anything, "$" anchors the end, as the major crawlers read them.
+    const pattern = "^" + rule.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$");
+    try {
+      return new RegExp(pattern).test(path);
+    } catch {
+      return path.startsWith(rule);
+    }
+  });
+}
+
+async function robotsAllow(address: URL): Promise<boolean> {
+  const origin = address.origin;
+  let entry = robotsCache.get(origin);
+  if (!entry || Date.now() - entry.at > ROBOTS_TTL_MS) {
+    let rules: string[] = [];
+    try {
+      const response = await fetch(origin + "/robots.txt", {
+        headers: { "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})` },
+        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      });
+      if (response.ok) rules = disallowRules((await response.text()).slice(0, 500_000));
+      // A site that forbids reading robots.txt itself forbids everything.
+      else if (response.status === 401 || response.status === 403) rules = ["/"];
+    } catch {
+      // No robots.txt reachable: the usual reading is "allowed".
+    }
+    entry = { rules, at: Date.now() };
+    robotsCache.set(origin, entry);
+  }
+  return pathAllowed(entry.rules, address.pathname + address.search);
+}
+
+export interface Page {
+  // Where the page really was, after redirects (doi.org sends you on).
+  url: string;
+  html: string;
+}
+
+// Null when the page cannot or may not be read. Never throws.
+export async function fetchPage(url: string): Promise<Page | null> {
+  const start = publicAddress(url);
+  if (!start) return null;
+  let address: URL = start;
+  try {
+    // Follow redirects by hand, so every hop is checked against robots.txt.
+    for (let hop = 0; hop < 6; hop++) {
+      const current: URL = address;
+      if (!(await robotsAllow(current))) return null;
+      const site: string = current.hostname.toLowerCase().split(".").slice(-2).join(".");
+      const response: Response = await inTurn("page:" + site, 1000, () =>
+        fetch(current, {
+          redirect: "manual",
+          headers: { "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})`, Accept: "text/html,application/xhtml+xml" },
+          signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+        }),
+      );
+      if (response.status >= 300 && response.status < 400) {
+        const next: string | null = response.headers.get("location");
+        const resolved: URL | null = next ? publicAddress(new URL(next, current).toString()) : null;
+        if (!resolved) return null;
+        address = resolved;
+        continue;
+      }
+      if (!response.ok || !response.body) return null;
+      if (!/html/i.test(response.headers.get("content-type") ?? "")) return null;
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        size += chunk.byteLength;
+        if (size > MAX_PAGE_BYTES) break;
+        chunks.push(chunk);
+      }
+      return { url: current.toString(), html: Buffer.concat(chunks).toString("utf8") };
+    }
+  } catch {
+    // Timeout or network problem: treated as "no page".
+  }
+  return null;
 }

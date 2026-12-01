@@ -16,7 +16,9 @@ import { containedSimilarity, normalise } from "./similarity";
 //    arXiv id, the open-access PDF links returned by OpenAlex and Semantic
 //    Scholar, and, when those give nothing that works, the open copies listed
 //    by the web lookup (webLookup.ts: Unpaywall, Europe PMC, ACL Anthology,
-//    arXiv by title). Publisher pages are never scraped.
+//    arXiv by title, HAL, CORE, the citation_pdf_url tag of the landing page,
+//    and a web search). Page bodies are never scraped; only the standard
+//    bibliographic tags are read, and robots.txt is obeyed.
 //  - 30 seconds per file, at most.
 //  - The stored text is the source's main body plus its abstract. Its
 //    reference list is never stored, so no passage can come from it.
@@ -26,11 +28,17 @@ import { containedSimilarity, normalise } from "./similarity";
 
 export const DOWNLOAD_TIMEOUT_MS = 30_000;
 const MAX_PDF_BYTES = 40 * 1024 * 1024;
-const MAX_LINKS_TRIED = 4;
+const MAX_LINKS_TRIED = 6;
 // "No open version" is asked again after a month (papers become open later);
 // a failed download is tried again after a day.
 const NO_OPEN_VERSION_RECHECK_MS = 30 * 24 * 60 * 60 * 1000;
 const FAILED_RECHECK_MS = 24 * 60 * 60 * 1000;
+// More places to look were added on this date (CORE, HAL, landing pages, web
+// search, more abstract sources). Anything not stored as full text before it
+// is looked for again, instead of waiting out the month above.
+const FINDERS_UPDATED_AT = new Date("2026-12-02T00:00:00Z").getTime();
+// Marks a source as looked up on the web with the current set of places.
+const WEB_ASKED = "web2";
 // Less text than this is not a readable paper (a scan, a cover sheet).
 const MIN_PARAGRAPHS = 5;
 const MIN_CHARACTERS = 1500;
@@ -154,6 +162,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   if (bySourceKey.size > 0) {
     for (const known of await db.select(infoColumns).from(sourceTextsTable).where(inArray(sourceTextsTable.sourceKey, [...bySourceKey.keys()]))) {
       const age = now - known.checkedAt.getTime();
+      if (!(known.status === "stored" && known.kind === "full_text") && known.checkedAt.getTime() < FINDERS_UPDATED_AT) continue;
       // An abstract stands in for a full text that was not open: look again after a month.
       const fresh =
         known.status === "stored" ? known.kind === "full_text" || age < NO_OPEN_VERSION_RECHECK_MS
@@ -222,10 +231,10 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
           }
           // Nothing listed: look on the web. Also when the listed links fail below.
           const webLinks = async () => {
-            if (askedBefore.includes("web")) return false;
+            if (askedBefore.includes(WEB_ASKED)) return false;
             try {
               const more = await webLookupLinks(row);
-              row.oaCheckedIn = [...(row.oaCheckedIn ?? []), "web"];
+              row.oaCheckedIn = [...(row.oaCheckedIn ?? []), WEB_ASKED];
               row.oaPdfUrls = [...new Set([...(row.oaPdfUrls ?? []), ...more])];
               await db.update(sourcesTable).set({ oaPdfUrls: row.oaPdfUrls, oaCheckedIn: row.oaCheckedIn }).where(eq(sourcesTable.id, row.id));
               return true;

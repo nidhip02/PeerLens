@@ -3,7 +3,9 @@ import { db, sourcesTable, type ExistenceStatus, type Source } from "@workspace/
 import { inArray } from "drizzle-orm";
 import type { ParsedReference } from "../extract/parseReferences";
 import { arxivByIds, crossrefByDoi, crossrefSearch, doiIsRegistered, openAlexSearch, type CatalogueRecord } from "./catalogues";
-import { LookupFailedError } from "./http";
+import { hasKey, LookupFailedError } from "./http";
+import { landingPageAt } from "./landingPage";
+import { webSearch } from "./webLookup";
 import { guessTitle, referenceKind } from "./referenceKind";
 import { containedSimilarity, normalise, similarity } from "./similarity";
 
@@ -123,6 +125,38 @@ function idTitleFits(reference: ParsedReference, entryText: string, record: Cata
   return titles.some((t) => (own ? similarity(own, t) : 0) >= ID_TITLE_SIMILARITY || containedSimilarity(t, entryText) >= ID_TITLE_SIMILARITY);
 }
 
+const WEB_DOIS = 4;
+const WEB_PAGES_READ = 2;
+
+async function recordsFromWeb(title: string, reference: ParsedReference): Promise<CatalogueRecord[]> {
+  if (normalise(title).split(" ").length < 4) return [];
+  const query = [`"${title.replace(/"/g, "")}"`, reference.authors[0], reference.year].filter(Boolean).join(" ");
+  const urls = await webSearch(query);
+  const dois: string[] = [];
+  const add = (doi: string | null | undefined) => {
+    const clean = doi?.replace(/[.,;)]+$/, "").toLowerCase();
+    if (clean && !dois.includes(clean)) dois.push(clean);
+  };
+  const decoded = (url: string) => {
+    try {
+      return decodeURIComponent(url);
+    } catch {
+      return url;
+    }
+  };
+  for (const url of urls) add(decoded(url).match(/10\.\d{4,9}\/[^\s?#&]+/)?.[0]);
+  for (const url of urls.slice(0, WEB_PAGES_READ)) {
+    if (dois.length >= WEB_DOIS) break;
+    add((await landingPageAt(url, title))?.doi);
+  }
+  const records: CatalogueRecord[] = [];
+  for (const doi of dois.slice(0, WEB_DOIS)) {
+    const record = await crossrefByDoi(doi);
+    if (record) records.push(record);
+  }
+  return records;
+}
+
 async function searchByTitle(reference: ParsedReference, entryText: string): Promise<Entry> {
   let titleOnly: CatalogueRecord | null = null;
   const consider = (records: CatalogueRecord[]): CatalogueRecord | null => {
@@ -145,6 +179,16 @@ async function searchByTitle(reference: ParsedReference, entryText: string): Pro
     const years = reference.year ? [reference.year] : yearsIn(reference.raw);
     const viaOpenAlex = consider(await openAlexSearch(title, years.length === 1 ? years[0] : null));
     if (viaOpenAlex) return { status: "found", record: viaOpenAlex };
+  }
+  // Last resort, only with a web search key: search the web for the title and
+  // take the DOIs that the result pages carry (in their address or their
+  // citation_doi tag). Each DOI is then looked up in Crossref and judged
+  // exactly like a catalogue answer, so the web search never decides on its
+  // own that a reference exists. This rescues references whose details are
+  // wrong (another first author, the wrong journal name).
+  if (title && hasKey("BRAVE_SEARCH_API_KEY")) {
+    const viaWeb = consider(await recordsFromWeb(title, reference));
+    if (viaWeb) return { status: "found", record: viaWeb };
   }
   // Same title but another year or other authors: cannot tell.
   return titleOnly ? { status: "ambiguous", record: titleOnly } : { status: "not_found", record: null };
