@@ -121,6 +121,7 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Finding the passage in the source (step 6)
 - Code in `artifacts/api-server/src/lib/passages/`. Runs after step 5, for every citation whose source text is stored. Needs the LLM settings; without them no passage is looked for and the citation keeps no label.
 - Works like a featured snippet (user's rule): the passage is picked from text that already exists in the source. The AI model never writes passage text. It is shown numbered sentences (`P3-S2`) and replies only with `{ "sentence_ids": [...] }`; the app builds the passage from the stored sentences.
+- The choosing instruction says the citing sentence may be wrong (another number, scope or wording) and the model must still choose the matching sentences, including ones that contradict it; "none" only when the source does not discuss the subject. Without that wording wrong sentences ended as "Couldn't check" because the model found nothing that "matched".
 - Round 1: keyword search (BM25) over the source, the best 20 pieces re-ranked by a small reranker model that runs inside the server (`Xenova/ms-marco-MiniLM-L-6-v2`, downloaded once from huggingface.co; falls back to keyword order if it cannot load), the best 5 shown to the AI model, which chooses 1–3 sentences or none.
 - Round 2, only if round 1 chose nothing: the AI model writes 2–3 search questions, the source is searched with each, the results are merged without the pieces already shown, and the model chooses once more. Never more than 2 rounds (cost).
 - Long paragraphs are shown in pieces of at most 6 sentences to keep requests small; sentence numbers stay those of the stored paragraph.
@@ -165,3 +166,15 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - The verbatim check here is stricter than the one in step 6: every piece of the passage must be in the source text, treating only runs of whitespace as equal.
 - Cost per row = tokens reported by the AI service × the prices entered for the run (0 on the free plan). "Judge 1 only" counts the main model's tokens only.
 - `test-papers/eval-sample-10.csv` is a made-up 10-row file for trying the tab.
+
+## Metrics tab (/admin#metrics) and events
+- `events.type` is one of visit, signup, consent, upload, reupload, fix, feedback_right, feedback_wrong, llm_call. The table has no text column; `llm_call` rows carry only `tokens_in` / `tokens_out` numbers. Browsers may still only post `visit`.
+- "Drafts uploaded" counts every `upload` event, re-uploads included (a re-upload writes both `upload` and `reupload`). Days are New York time.
+- Test 1 threshold (uploads ÷ visits at least 20%) and the Checkpoint 2 rule (10 uploads before the end of Wed 25 Nov 2026, New York time) are constants at the top of `routes/metrics.ts`.
+- `llm_call` is written from `countUsage` in `lib/llm.ts` for every request outside `meterUsage()`. Evaluation requests are metered and therefore not counted there. This includes requests made from the Shell scripts.
+- Label totals count rows of `citations` by `label`; those rows outlive the 24-hour cleanup.
+- Results page: each citation has "Was this label right?" (Right / Wrong) and "I fixed this". Only the first answer counts (`feedback` has a unique index on citation + user; `citations.fixed_at`). Both record an event with the draft id.
+- Consent is counted once, when `consented_at` is first set.
+
+## Home page
+- Sections: hero, "About 1 in 6 citations misstate their source." (Baethge & Jergas, 2025), three steps, the three labels with the reason there is no green label, privacy (24 hours, never used for training), footer with team names and the contact email from `lib/contact.ts`.

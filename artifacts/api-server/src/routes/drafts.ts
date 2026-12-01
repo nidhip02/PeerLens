@@ -3,14 +3,17 @@ import {
   CreateDraftBody,
   GetDraftParams,
   GetDraftResponse,
+  MarkCitationFixedParams,
+  SendCitationFeedbackBody,
+  SendCitationFeedbackParams,
   ListDraftCitationsParams,
   ListDraftCitationsResponse,
   ListDraftsResponse,
   RequestDraftUploadBody,
   RequestDraftUploadResponse,
 } from "@workspace/api-zod";
-import { citationsTable, db, draftsTable, eventsTable, pendingUploadsTable } from "@workspace/db";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { citationsTable, db, draftsTable, eventsTable, feedbackTable, pendingUploadsTable } from "@workspace/db";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { enqueueDraftCheck } from "../lib/checkJob";
 import { requireConsent } from "../lib/consent";
@@ -121,12 +124,72 @@ router.get("/drafts/:id/citations", async (req, res) => {
       mismatchType: citationsTable.mismatchType,
       judgeAnswers: citationsTable.judgeAnswers,
       judgeRules: citationsTable.judgeRules,
+      fixedAt: citationsTable.fixedAt,
+      // Literal table names: drizzle leaves out the table name in a subquery.
+      feedback: sql<"right" | "wrong" | null>`(select case when f.was_right then 'right' else 'wrong' end from feedback f where f.citation_id = citations.id and f.user_id = ${req.user.id} limit 1)`,
     })
     .from(citationsTable)
     .where(eq(citationsTable.draftId, draft.id))
     .orderBy(asc(citationsTable.position), asc(citationsTable.id));
   res.set("Cache-Control", "no-store");
-  res.json(ListDraftCitationsResponse.parse(rows));
+  res.json(ListDraftCitationsResponse.parse(rows.map(({ fixedAt, ...row }) => ({ ...row, fixed: fixedAt !== null }))));
+});
+
+// The signed-in user's own citation (through their draft), or null.
+async function ownCitation(req: { user: { id: string } }, rawId: unknown) {
+  const id = Number(rawId);
+  if (!Number.isInteger(id)) return null;
+  const [row] = await db
+    .select({ id: citationsTable.id, draftId: citationsTable.draftId, fixedAt: citationsTable.fixedAt })
+    .from(citationsTable)
+    .innerJoin(draftsTable, eq(draftsTable.id, citationsTable.draftId))
+    .where(and(eq(citationsTable.id, id), eq(draftsTable.userId, req.user.id)));
+  return row ?? null;
+}
+
+// "Was this label right?" The first answer counts; later ones are ignored.
+router.post("/citations/:id/feedback", async (req, res) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not signed in" });
+    return;
+  }
+  const params = SendCitationFeedbackParams.safeParse(req.params);
+  const body = SendCitationFeedbackBody.safeParse(req.body);
+  const citation = params.success && body.success ? await ownCitation(req, params.data.id) : null;
+  if (!params.success || !body.success || !citation) {
+    res.status(404).json({ error: "Citation not found" });
+    return;
+  }
+  const saved = await db
+    .insert(feedbackTable)
+    .values({ citationId: citation.id, userId: req.user.id, wasRight: body.data.wasRight })
+    .onConflictDoNothing()
+    .returning({ id: feedbackTable.id });
+  if (saved.length > 0) {
+    await db.insert(eventsTable).values({ type: body.data.wasRight ? "feedback_right" : "feedback_wrong", userId: req.user.id, draftId: citation.draftId });
+  }
+  res.status(204).end();
+});
+
+// "I fixed this": counted once per citation.
+router.post("/citations/:id/fix", async (req, res) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not signed in" });
+    return;
+  }
+  const params = MarkCitationFixedParams.safeParse(req.params);
+  const citation = params.success ? await ownCitation(req, params.data.id) : null;
+  if (!params.success || !citation) {
+    res.status(404).json({ error: "Citation not found" });
+    return;
+  }
+  const changed = await db
+    .update(citationsTable)
+    .set({ fixedAt: new Date() })
+    .where(and(eq(citationsTable.id, citation.id), isNull(citationsTable.fixedAt)))
+    .returning({ id: citationsTable.id });
+  if (changed.length > 0) await db.insert(eventsTable).values({ type: "fix", userId: req.user.id, draftId: citation.draftId });
+  res.status(204).end();
 });
 
 // Step 1 of an upload: check the file details and hand out a private,

@@ -29,6 +29,7 @@ import type {
   AuthUserEnvelope,
   BeginBrowserLoginParams,
   Citation,
+  CitationFeedbackInput,
   CleanupResult,
   ConsentInput,
   ConsentStatus,
@@ -49,6 +50,7 @@ import type {
   HealthStatus,
   LogoutBrowserSessionParams,
   LogoutSuccess,
+  Metrics,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
   SourceText
@@ -2062,6 +2064,270 @@ export const useRecordEvent = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRecordEventMutationOptions(options), queryClient);
     }
+
+export const getSendCitationFeedbackUrl = (id: number,) => {
+
+
+
+
+  return `/api/citations/${id}/feedback`
+}
+
+/**
+ * @summary Say whether the label of a citation was right or wrong
+ */
+export const sendCitationFeedback = async (id: number,
+    citationFeedbackInput: CitationFeedbackInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getSendCitationFeedbackUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(citationFeedbackInput)
+  }
+);}
+
+
+
+
+
+export const getSendCitationFeedbackMutationKey = () => ['sendCitationFeedback'] as const;
+
+export const getSendCitationFeedbackMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCitationFeedback>>, TError,SendCitationFeedbackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendCitationFeedback>>, TError,SendCitationFeedbackMutationVariables, TContext> => {
+
+const mutationKey = getSendCitationFeedbackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendCitationFeedback>>, SendCitationFeedbackMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendCitationFeedback(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendCitationFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof sendCitationFeedback>>>
+    export type SendCitationFeedbackMutationBody = BodyType<CitationFeedbackInput>
+    export type SendCitationFeedbackMutationError = ErrorType<ErrorEnvelope>
+    export type SendCitationFeedbackMutationVariables = {id: number;data: BodyType<CitationFeedbackInput>}
+
+    /**
+ * @summary Say whether the label of a citation was right or wrong
+ */
+export const useSendCitationFeedback = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCitationFeedback>>, TError,SendCitationFeedbackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendCitationFeedback>>,
+        TError,
+        SendCitationFeedbackMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendCitationFeedbackMutationOptions(options), queryClient);
+    }
+
+export const getMarkCitationFixedUrl = (id: number,) => {
+
+
+
+
+  return `/api/citations/${id}/fix`
+}
+
+/**
+ * @summary Say that the user fixed this citation in their draft
+ */
+export const markCitationFixed = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getMarkCitationFixedUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkCitationFixedMutationKey = () => ['markCitationFixed'] as const;
+
+export const getMarkCitationFixedMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markCitationFixed>>, TError,MarkCitationFixedMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markCitationFixed>>, TError,MarkCitationFixedMutationVariables, TContext> => {
+
+const mutationKey = getMarkCitationFixedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markCitationFixed>>, MarkCitationFixedMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  markCitationFixed(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkCitationFixedMutationResult = NonNullable<Awaited<ReturnType<typeof markCitationFixed>>>
+
+    export type MarkCitationFixedMutationError = ErrorType<ErrorEnvelope>
+    export type MarkCitationFixedMutationVariables = {id: number}
+
+    /**
+ * @summary Say that the user fixed this citation in their draft
+ */
+export const useMarkCitationFixed = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markCitationFixed>>, TError,MarkCitationFixedMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markCitationFixed>>,
+        TError,
+        MarkCitationFixedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkCitationFixedMutationOptions(options), queryClient);
+    }
+
+export const getGetMetricsUrl = () => {
+
+
+
+
+  return `/api/admin/metrics`
+}
+
+/**
+ * @summary Usage counts from the events table (numbers only, no draft text)
+ */
+export const getMetrics = async ( options?: Parameters<typeof customFetch>[1]): Promise<Metrics> => {
+
+  return customFetch<Metrics>(getGetMetricsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMetricsQueryKey = () => {
+    return [
+    `/api/admin/metrics`
+    ] as const;
+    }
+
+
+export const getGetMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMetricsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMetrics>>> = ({ signal }) => getMetrics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getMetrics>>>
+export type GetMetricsQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Usage counts from the events table (numbers only, no draft text)
+ */
+
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMetricsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListEvalDatasetsUrl = () => {
 

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useListDraftCitations, getListDraftCitationsQueryKey, type Citation } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useListDraftCitations, getListDraftCitationsQueryKey, useMarkCitationFixed, useSendCitationFeedback, type Citation } from "@workspace/api-client-react";
 import { ChevronDown, ExternalLink, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,7 +125,44 @@ function TrustChips({ c }: { c: Citation }) {
   );
 }
 
-function Row({ c }: { c: Citation }) {
+// Two small questions under each citation. They only count answers; nothing
+// typed by the user is sent.
+function RowActions({ c, draftId }: { c: Citation; draftId: number }) {
+  const queryClient = useQueryClient();
+  const feedback = useSendCitationFeedback();
+  const fix = useMarkCitationFixed();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: getListDraftCitationsQueryKey(draftId) });
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-3 text-sm" data-testid={`panel-actions-${c.id}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        {c.feedback ? (
+          <span className="text-muted-foreground" data-testid={`text-feedback-${c.id}`}>You said this label was {c.feedback}.</span>
+        ) : (
+          <>
+            <span className="text-muted-foreground">Was this label right?</span>
+            <Button variant="outline" size="sm" className="rounded-sm" disabled={feedback.isPending} onClick={() => feedback.mutate({ id: c.id, data: { wasRight: true } }, { onSuccess: refresh })} data-testid={`button-feedback-right-${c.id}`}>
+              Right
+            </Button>
+            <Button variant="outline" size="sm" className="rounded-sm" disabled={feedback.isPending} onClick={() => feedback.mutate({ id: c.id, data: { wasRight: false } }, { onSuccess: refresh })} data-testid={`button-feedback-wrong-${c.id}`}>
+              Wrong
+            </Button>
+          </>
+        )}
+      </div>
+      <div>
+        {c.fixed ? (
+          <span className="text-muted-foreground" data-testid={`text-fixed-${c.id}`}>You marked this as fixed.</span>
+        ) : (
+          <Button variant="outline" size="sm" className="rounded-sm" disabled={fix.isPending} onClick={() => fix.mutate({ id: c.id }, { onSuccess: refresh })} data-testid={`button-fixed-${c.id}`}>
+            I fixed this
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Row({ c, draftId }: { c: Citation; draftId: number }) {
   const [open, setOpen] = useState(false);
   const label = labelOf(c);
   const link = sourceLink(c);
@@ -213,6 +251,7 @@ function Row({ c }: { c: Citation }) {
           )}
         </div>
       )}
+      <RowActions c={c} draftId={draftId} />
     </li>
   );
 }
@@ -321,7 +360,7 @@ export function CitationResults({ draftId }: { draftId: number }) {
       ) : (
         <ol className="mt-4 space-y-4" data-testid="list-citations">
           {shown.map((c) => (
-            <Row key={c.id} c={c} />
+            <Row key={c.id} c={c} draftId={draftId} />
           ))}
         </ol>
       )}

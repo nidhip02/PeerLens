@@ -543,6 +543,76 @@ paths:
       responses:
         "204":
           description: Recorded
+  /citations/{id}/feedback:
+    post:
+      operationId: sendCitationFeedback
+      tags: [drafts]
+      summary: Say whether the label of a citation was right or wrong
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CitationFeedbackInput"
+      responses:
+        "204":
+          description: Saved
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /citations/{id}/fix:
+    post:
+      operationId: markCitationFixed
+      tags: [drafts]
+      summary: Say that the user fixed this citation in their draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Saved
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/metrics:
+    get:
+      operationId: getMetrics
+      tags: [admin]
+      summary: Usage counts from the events table (numbers only, no draft text)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Metrics"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   # Evaluation (admins only). Uploading a dataset (POST /admin/eval/datasets, body text/csv)
   # and downloading results (GET /admin/eval/runs/{id}/results.csv) are plain file
   # transfers and are not generated from this file.
@@ -917,10 +987,17 @@ components:
           description: Citations seen in the text that could not be linked to an entry of the reference list.
     Citation:
       type: object
-      required: [id, position, page, citingSentence, marker, referenceIndex, referenceText, referenceTitle, referenceAuthors, referenceYear, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules]
+      required: [id, position, page, citingSentence, marker, referenceIndex, referenceText, referenceTitle, referenceAuthors, referenceYear, doi, arxivId, openalexId, referenceKind, existenceStatus, retractionStatus, retractionNotices, sourceType, publisher, sourceVenue, citedByCount, fullTextStatus, label, explanation, passage, passageLocation, passageSentenceIds, passageRound, labelRule, mismatchType, judgeAnswers, judgeRules, fixed, feedback]
       properties:
         id:
           type: integer
+        fixed:
+          type: boolean
+          description: True once the user pressed "I fixed this".
+        feedback:
+          type: ["string", "null"]
+          enum: [right, wrong, null]
+          description: The user's answer to "Was this label right?".
         position:
           type: ["integer", "null"]
         page:
@@ -1306,6 +1383,71 @@ components:
       properties:
         isAdmin:
           type: boolean
+    CitationFeedbackInput:
+      type: object
+      required: [wasRight]
+      properties:
+        wasRight:
+          type: boolean
+    MetricsCounts:
+      type: object
+      required: [visits, signups, consents, uploads, reuploads, fixes, feedbackRight, feedbackWrong, llmCalls, tokensIn, tokensOut]
+      properties:
+        visits: {type: integer}
+        signups: {type: integer}
+        consents: {type: integer}
+        uploads: {type: integer, description: Every draft uploaded, re-uploads included}
+        reuploads: {type: integer}
+        fixes: {type: integer}
+        feedbackRight: {type: integer}
+        feedbackWrong: {type: integer}
+        llmCalls: {type: integer}
+        tokensIn: {type: integer}
+        tokensOut: {type: integer}
+    MetricsDay:
+      type: object
+      required: [date, counts]
+      properties:
+        date:
+          type: string
+          description: Day in New York time, YYYY-MM-DD
+        counts:
+          $ref: "#/components/schemas/MetricsCounts"
+    Metrics:
+      type: object
+      required: [totals, days, conversion, checkpoint, labels]
+      properties:
+        totals:
+          $ref: "#/components/schemas/MetricsCounts"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricsDay"
+        conversion:
+          type: object
+          required: [uploads, visits, ratio, threshold, met]
+          properties:
+            uploads: {type: integer}
+            visits: {type: integer}
+            ratio: {type: ["number", "null"]}
+            threshold: {type: number}
+            met: {type: ["boolean", "null"]}
+        checkpoint:
+          type: object
+          required: [deadlineLabel, uploads, needed, met]
+          properties:
+            deadlineLabel: {type: string}
+            uploads: {type: integer}
+            needed: {type: integer}
+            met: {type: boolean}
+        labels:
+          type: object
+          required: [exactPassage, citationNotSupported, couldntCheck, notLabelled]
+          properties:
+            exactPassage: {type: integer}
+            citationNotSupported: {type: integer}
+            couldntCheck: {type: integer}
+            notLabelled: {type: integer}
     EventInput:
       type: object
       required: [type]

@@ -90,6 +90,18 @@ export interface Draft {
 }
 
 /**
+ * The user's answer to "Was this label right?".
+ * @nullable
+ */
+export type CitationFeedback = typeof CitationFeedback[keyof typeof CitationFeedback] | null;
+
+
+export const CitationFeedback = {
+  right: 'right',
+  wrong: 'wrong',
+} as const;
+
+/**
  * paper when the reference is formatted like a journal or conference paper; other for books, websites, software
  * @nullable
  */
@@ -296,6 +308,13 @@ export const FullTextStatus = {
 
 export interface Citation {
   id: number;
+  /** True once the user pressed "I fixed this". */
+  fixed: boolean;
+  /**
+     * The user's answer to "Was this label right?".
+     * @nullable
+     */
+  feedback: CitationFeedback;
   /** @nullable */
   position: number | null;
   /** @nullable */
@@ -593,6 +612,63 @@ export type ConsentInput = typeof ConsentInputValue;
 
 export interface AdminStatus {
   isAdmin: boolean;
+}
+
+export interface CitationFeedbackInput {
+  wasRight: boolean;
+}
+
+export interface MetricsCounts {
+  visits: number;
+  signups: number;
+  consents: number;
+  /** Every draft uploaded */
+  uploads: number;
+  reuploads: number;
+  fixes: number;
+  feedbackRight: number;
+  feedbackWrong: number;
+  llmCalls: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+export interface MetricsDay {
+  /** Day in New York time, YYYY-MM-DD */
+  date: string;
+  counts: MetricsCounts;
+}
+
+export type MetricsConversion = {
+  uploads: number;
+  visits: number;
+  /** @nullable */
+  ratio: number | null;
+  threshold: number;
+  /** @nullable */
+  met: boolean | null;
+};
+
+export type MetricsCheckpoint = {
+  deadlineLabel: string;
+  uploads: number;
+  needed: number;
+  met: boolean;
+};
+
+export type MetricsLabels = {
+  exactPassage: number;
+  citationNotSupported: number;
+  couldntCheck: number;
+  notLabelled: number;
+};
+
+export interface Metrics {
+  totals: MetricsCounts;
+  days: MetricsDay[];
+  conversion: MetricsConversion;
+  checkpoint: MetricsCheckpoint;
+  labels: MetricsLabels;
 }
 
 export type EventInputType = typeof EventInputType[keyof typeof EventInputType];

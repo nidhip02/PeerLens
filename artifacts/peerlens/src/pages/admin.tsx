@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { AuthSkeleton } from "@/components/login-prompt";
 import { ExtractionViewer } from "@/components/extraction-viewer";
 import { EvaluationTab } from "@/components/evaluation/evaluation-tab";
+import { MetricsTab } from "@/components/metrics/metrics-tab";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -35,18 +36,19 @@ function CleanupTool() {
   );
 }
 
-type Tab = "drafts" | "evaluation";
+type Tab = "drafts" | "evaluation" | "metrics";
 const TABS: { key: Tab; text: string }[] = [
   { key: "drafts", text: "Drafts and cleanup" },
   { key: "evaluation", text: "Evaluation" },
+  { key: "metrics", text: "Metrics" },
 ];
 
 function AdminTabs() {
   // The tab is kept in the address (#evaluation), so a reload stays on it.
-  const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#evaluation" ? "evaluation" : "drafts"));
+  const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#evaluation" ? "evaluation" : window.location.hash === "#metrics" ? "metrics" : "drafts"));
   const choose = (next: Tab) => {
     setTab(next);
-    window.history.replaceState(null, "", next === "evaluation" ? "#evaluation" : window.location.pathname + window.location.search);
+    window.history.replaceState(null, "", next !== "drafts" ? `#${next}` : window.location.pathname + window.location.search);
   };
   return (
     <>
@@ -76,6 +78,8 @@ function AdminTabs() {
             <CleanupTool />
             <ExtractionViewer />
           </>
+        ) : tab === "metrics" ? (
+          <MetricsTab />
         ) : (
           <EvaluationTab />
         )}

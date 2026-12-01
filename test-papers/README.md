@@ -15,8 +15,9 @@ These files are not confidential and contain no real draft text.
   3. `[3]` number: 90.5% and 17.7 points instead of 80.5% and 7.7.
   4. `[4]` scope: a single 20-layer net on CIFAR-10 instead of an ensemble on ImageNet.
   5. `[5]` strength of wording: "eliminates the need for Dropout in all cases".
-- Expected: none of the five changed sentences is labelled "Exact passage".
-- From the Shell: `pnpm --filter @workspace/api-server run extract ../../test-papers/planted-errors-test.pdf --no-llm --exists --sources --passages=10 --judge`
+- Expected: none of the five changed sentences is labelled "Exact passage"; the five unchanged ones are, and every sentence gets a passage. (Do not pass `--no-llm`: it also switches off the passage and judge steps.)
+- 2026-12-01 run (judges: qwen twice and gpt-oss-20b, because the daily limit of the main model was used up): 5 of 5 unchanged sentences "Exact passage", 5 of 5 changed ones "Citation not supported" with the right type.
+- From the Shell: `pnpm --filter @workspace/api-server run extract ../../test-papers/planted-errors-test.pdf --exists --sources --passages=10 --judge`
 
 ## eval-sample-10.csv
 A made-up dataset of 10 rows (5 wrong, 5 correct) for the Evaluation tab on /admin. Eight rows bring their own short source text; two (s09, s10) name a real arXiv paper, so the source is fetched. The ChatGPT and Claude columns are invented, only there to check the scorecard arithmetic.

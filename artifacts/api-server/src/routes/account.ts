@@ -1,5 +1,5 @@
 import { GetConsentResponse, GiveConsentBody, GiveConsentResponse } from "@workspace/api-zod";
-import { db, draftsTable, pendingUploadsTable, sessionsTable, usersTable } from "@workspace/db";
+import { db, draftsTable, eventsTable, pendingUploadsTable, sessionsTable, usersTable } from "@workspace/db";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { SESSION_COOKIE } from "../lib/auth";
@@ -30,10 +30,13 @@ router.post("/me/consent", async (req, res) => {
   }
 
   // Keep the first date if they already agreed.
-  await db
+  const first = await db
     .update(usersTable)
     .set({ consentedAt: new Date() })
-    .where(and(eq(usersTable.id, req.user.id), isNull(usersTable.consentedAt)));
+    .where(and(eq(usersTable.id, req.user.id), isNull(usersTable.consentedAt)))
+    .returning({ id: usersTable.id });
+  // Count the consent only the first time.
+  if (first.length > 0) await db.insert(eventsTable).values({ type: "consent", userId: req.user.id });
 
   res.json(GiveConsentResponse.parse({ consentedAt: await getConsentedAt(req.user.id) }));
 });

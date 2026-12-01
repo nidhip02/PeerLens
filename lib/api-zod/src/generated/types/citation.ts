@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CitationExistenceStatus } from './citationExistenceStatus';
+import type { CitationFeedback } from './citationFeedback';
 import type { CitationLabel } from './citationLabel';
 import type { CitationLabelRule } from './citationLabelRule';
 import type { CitationMismatchType } from './citationMismatchType';
@@ -19,6 +20,13 @@ import type { SourceType } from './sourceType';
 
 export interface Citation {
   id: number;
+  /** True once the user pressed "I fixed this". */
+  fixed: boolean;
+  /**
+     * The user's answer to "Was this label right?".
+     * @nullable
+     */
+  feedback: CitationFeedback;
   /** @nullable */
   position: number | null;
   /** @nullable */

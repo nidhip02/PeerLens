@@ -203,6 +203,8 @@ export const ListDraftCitationsParams = zod.object({
 
 export const ListDraftCitationsResponseItem = zod.object({
   "id": zod.int(),
+  "fixed": zod.boolean().describe('True once the user pressed "I fixed this".'),
+  "feedback": zod.union([zod.literal('right'),zod.literal('wrong'),zod.literal(null)]).nullable().describe('The user\'s answer to "Was this label right?".'),
   "position": zod.int().nullable(),
   "page": zod.int().nullable(),
   "citingSentence": zod.string().nullable().describe('The full citing sentence. Null once the draft is more than 24 hours old.'),
@@ -428,6 +430,85 @@ export const RecordEventBody = zod.object({
 })
 
 export const RecordEventResponse = zod.void()
+
+
+/**
+ * @summary Say whether the label of a citation was right or wrong
+ */
+export const SendCitationFeedbackParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const SendCitationFeedbackBody = zod.object({
+  "wasRight": zod.boolean()
+})
+
+export const SendCitationFeedbackResponse = zod.void()
+
+
+/**
+ * @summary Say that the user fixed this citation in their draft
+ */
+export const MarkCitationFixedParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const MarkCitationFixedResponse = zod.void()
+
+
+/**
+ * @summary Usage counts from the events table (numbers only, no draft text)
+ */
+export const GetMetricsResponse = zod.object({
+  "totals": zod.object({
+  "visits": zod.int(),
+  "signups": zod.int(),
+  "consents": zod.int(),
+  "uploads": zod.int().describe('Every draft uploaded'),
+  "reuploads": zod.int(),
+  "fixes": zod.int(),
+  "feedbackRight": zod.int(),
+  "feedbackWrong": zod.int(),
+  "llmCalls": zod.int(),
+  "tokensIn": zod.int(),
+  "tokensOut": zod.int()
+}),
+  "days": zod.array(zod.object({
+  "date": zod.string().describe('Day in New York time, YYYY-MM-DD'),
+  "counts": zod.object({
+  "visits": zod.int(),
+  "signups": zod.int(),
+  "consents": zod.int(),
+  "uploads": zod.int().describe('Every draft uploaded'),
+  "reuploads": zod.int(),
+  "fixes": zod.int(),
+  "feedbackRight": zod.int(),
+  "feedbackWrong": zod.int(),
+  "llmCalls": zod.int(),
+  "tokensIn": zod.int(),
+  "tokensOut": zod.int()
+})
+})),
+  "conversion": zod.object({
+  "uploads": zod.int(),
+  "visits": zod.int(),
+  "ratio": zod.number().nullable(),
+  "threshold": zod.number(),
+  "met": zod.boolean().nullable()
+}),
+  "checkpoint": zod.object({
+  "deadlineLabel": zod.string(),
+  "uploads": zod.int(),
+  "needed": zod.int(),
+  "met": zod.boolean()
+}),
+  "labels": zod.object({
+  "exactPassage": zod.int(),
+  "citationNotSupported": zod.int(),
+  "couldntCheck": zod.int(),
+  "notLabelled": zod.int()
+})
+})
 
 
 /**

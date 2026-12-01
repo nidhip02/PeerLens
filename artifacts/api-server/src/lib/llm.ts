@@ -5,6 +5,7 @@
 // Nothing sent to or received from the model is ever logged.
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { db, eventsTable } from "@workspace/db";
 
 export class LlmNotConfiguredError extends Error {}
 export class LlmRequestError extends Error {
@@ -53,7 +54,19 @@ export async function meterUsage<T>(work: () => Promise<T>): Promise<{ result: T
 
 function countUsage(model: string, tokensIn: unknown, tokensOut: unknown) {
   const meter = usageMeter.getStore();
-  if (!meter) return;
+  if (!meter) {
+    // A request for a real draft: keep a count (numbers only) for the admin
+    // Metrics tab. Evaluation requests are metered above and not counted here.
+    void db
+      .insert(eventsTable)
+      .values({
+        type: "llm_call",
+        tokensIn: typeof tokensIn === "number" ? Math.round(tokensIn) : null,
+        tokensOut: typeof tokensOut === "number" ? Math.round(tokensOut) : null,
+      })
+      .catch(() => {});
+    return;
+  }
   const entry = meter.get(model) ?? { requests: 0, tokensIn: 0, tokensOut: 0 };
   entry.requests++;
   if (typeof tokensIn === "number") entry.tokensIn += tokensIn;

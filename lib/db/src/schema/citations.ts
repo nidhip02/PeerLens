@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, real, serial, text } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { draftsTable } from "./drafts";
 import { EXISTENCE_STATUSES, FULL_TEXT_STATUSES, RETRACTION_STATUSES, SOURCE_TYPES, type RetractionNotice } from "./sources";
 
@@ -109,6 +109,8 @@ export const citationsTable = pgTable(
     // because they do not exist or were not among the sentences it was shown.
     passageIdsRejected: integer("passage_ids_rejected"),
     label: text("label", { enum: CITATION_LABELS }),
+    // When the user pressed "I fixed this". Null otherwise.
+    fixedAt: timestamp("fixed_at", { withTimezone: true }),
     // Why the citation has its label. For the rule "mismatch" this is a
     // judge's sentence, which can repeat words of the draft: the cleanup
     // replaces it once the draft is past its 24 hours.

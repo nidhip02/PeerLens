@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, uniqueIndex, integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 import { citationsTable } from "./citations";
 
@@ -17,7 +17,7 @@ export const feedbackTable = pgTable(
     comment: text("comment"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("feedback_citation_id_idx").on(table.citationId)],
+  (table) => [index("feedback_citation_id_idx").on(table.citationId), uniqueIndex("feedback_citation_user_idx").on(table.citationId, table.userId)],
 );
 
 export type InsertFeedback = typeof feedbackTable.$inferInsert;
