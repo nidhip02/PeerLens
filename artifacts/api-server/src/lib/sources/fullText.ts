@@ -5,7 +5,7 @@ import type { FullTextInfo, ParsedReference } from "../extract/parseReferences";
 import { semanticScholarOpenPdfs } from "./catalogues";
 import { abstractParagraphs, findAbstract } from "./abstracts";
 import { webLookupLinks } from "./webLookup";
-import { DownloadError, downloadPdf, hasKey, LookupFailedError } from "./http";
+import { DownloadError, downloadPdf, LookupFailedError } from "./http";
 import { containedSimilarity, normalise } from "./similarity";
 
 // Step 5 of the check: get the full text of each cited source that is
@@ -49,6 +49,8 @@ const AT_ONCE = 3;
 // Shown to the user on a citation whose source could not be read.
 export const NO_OPEN_VERSION_EXPLANATION = "The source isn't openly available (it may be paywalled). Check it through the Cornell Library.";
 export const FETCH_FAILED_EXPLANATION = "An open version of the source is listed, but we couldn't download or read it. Check it through the Cornell Library.";
+
+export const CATALOGUE_UNREACHABLE_EXPLANATION = "We couldn't reach the services that list this source right now. Try checking again later, or check it through the Cornell Library.";
 
 export interface FullTextSummary {
   stored: number;
@@ -177,8 +179,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   const todo = [...bySourceKey.entries()].filter(([key]) => !results.has(key));
 
   // Sources with no link so far: ask Semantic Scholar, all in one request.
-  // Only with a key (SEMANTIC_SCHOLAR_API_KEY); without one it refuses too often.
-  const needLinks = !hasKey("SEMANTIC_SCHOLAR_API_KEY") ? [] : todo.map(([, row]) => row).filter((row) => !row.arxivId && row.doi && !(row.oaPdfUrls?.length) && !row.oaCheckedIn?.includes("semanticscholar"));
+  const needLinks = todo.map(([, row]) => row).filter((row) => !row.arxivId && row.doi && !(row.oaPdfUrls?.length) && !row.oaCheckedIn?.includes("semanticscholar"));
   if (needLinks.length > 0) {
     try {
       const found = await semanticScholarOpenPdfs(needLinks.map((row) => "DOI:" + row.doi));
@@ -224,7 +225,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
           // "No open version" is only claimed when the catalogues really were asked.
           // If one could not be asked, the web lookup and the abstract still run,
           // but nothing is saved, so the source is tried again with the next draft.
-          const allAsked = askedBefore.includes("openalex") && (!row.doi || !hasKey("SEMANTIC_SCHOLAR_API_KEY") || askedBefore.includes("semanticscholar"));
+          const allAsked = askedBefore.includes("openalex") && (!row.doi || askedBefore.includes("semanticscholar"));
           // Nothing listed: look on the web. Also when the listed links fail below.
           const webLinks = async () => {
             if (askedBefore.includes(WEB_ASKED)) return false;

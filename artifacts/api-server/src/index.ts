@@ -2,7 +2,6 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startCleanupSchedule } from "./lib/cleanup";
 import { resumeUnfinishedChecks } from "./lib/checkJob";
-import { hasKey } from "./lib/sources/http";
 import { markInterruptedEvalRuns } from "./lib/evaluation/runner";
 
 const rawPort = process.env["PORT"];
@@ -26,7 +25,6 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
-  if (!hasKey("SEMANTIC_SCHOLAR_API_KEY")) logger.info("Semantic Scholar off: no SEMANTIC_SCHOLAR_API_KEY");
   startCleanupSchedule();
   resumeUnfinishedChecks().catch(() => logger.error("could not resume unfinished checks"));
   markInterruptedEvalRuns().catch(() => logger.error("could not mark interrupted evaluation runs"));

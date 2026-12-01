@@ -8,7 +8,7 @@ import { logger } from "./logger";
 import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
 import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION } from "./passages";
 import { checkReferencesExist } from "./sources/existence";
-import { FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
+import { CATALOGUE_UNREACHABLE_EXPLANATION, FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
 import { recordTrustSignals } from "./sources/trust";
 
 // The background check of a draft. It runs inside the server but outside any
@@ -200,7 +200,7 @@ async function checkDraft(draftId: number) {
           const basis = reference.fullText?.status === "stored" ? (reference.fullText.kind === "abstract" ? ("abstract" as const) : ("full_text" as const)) : null;
           const noPassageExplanation =
             unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION
-            : unreadable === "fetch_failed" ? FETCH_FAILED_EXPLANATION
+            : unreadable === "fetch_failed" ? (reference.fullText?.problem === "catalogue_unreachable" ? CATALOGUE_UNREACHABLE_EXPLANATION : FETCH_FAILED_EXPLANATION)
             : passage?.status === "none" ? (basis === "abstract" ? EXPLANATIONS.abstractNoPassage : NO_PASSAGE_EXPLANATION)
             : passage?.status === "error" ? PASSAGE_ERROR_EXPLANATION
             : null;

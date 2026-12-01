@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "../contact";
 import { splitSentences } from "../extract/citations";
-import { hasKey, LookupFailedError, politeGet } from "./http";
+import { LookupFailedError, politeGet } from "./http";
 import { landingPageForDoi, plainText } from "./landingPage";
 
 // Fallback of step 5: when the full text of a source is not openly available,
@@ -24,7 +24,7 @@ function parseJson(body: string): any {
 
 export interface AbstractText {
   text: string;
-  from: "semanticscholar" | "openalex" | "crossref" | "landing page";
+  from: "semanticscholar" | "openalex" | "crossref" | "europepmc" | "landing page";
 }
 
 // OpenAlex lists abstracts as { word: [positions] }.
@@ -60,6 +60,14 @@ async function openAlexAbstract(id: { openalexId: string | null; doi: string | n
   return fromInvertedIndex(parseJson(answer.body)?.abstract_inverted_index);
 }
 
+async function europePmcAbstract(doi: string): Promise<string | null> {
+  const query = encodeURIComponent(`DOI:"${doi}"`);
+  const answer = await politeGet("europepmc", `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${query}&format=json&resultType=core&pageSize=1`);
+  if (answer.status !== 200) throw new LookupFailedError("europepmc");
+  const text = parseJson(answer.body)?.resultList?.result?.[0]?.abstractText;
+  return typeof text === "string" ? text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : null;
+}
+
 async function crossrefAbstract(doi: string): Promise<string | null> {
   const answer = await politeGet("crossref", `https://api.crossref.org/works/${encodeURIComponent(doi)}?mailto=${encodeURIComponent(CONTACT_EMAIL)}`);
   if (answer.status === 404) return null;
@@ -81,11 +89,12 @@ export async function findAbstract(source: { doi: string | null; openalexId: str
   type Try = [AbstractText["from"], () => Promise<string | null>];
   const doi = source.doi;
   const tries: Try[] = [
-    ...(doi && hasKey("SEMANTIC_SCHOLAR_API_KEY") ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
+    ...(doi ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
     ["openalex", () => openAlexAbstract(source)],
     ...(doi
       ? ([
           ["crossref", () => crossrefAbstract(doi)],
+          ["europepmc", () => europePmcAbstract(doi)],
           ["landing page", () => landingPageAbstract(doi, source.title ?? null)],
         ] as Try[])
       : []),
