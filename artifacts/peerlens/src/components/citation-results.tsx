@@ -42,6 +42,26 @@ const TYPE_LABEL: Record<string, string> = {
   other: "Other",
 };
 
+// Cornell Library addresses. Change them here if Cornell's format is different.
+const CORNELL_PROXY_BASE = "https://proxy.library.cornell.edu/login?url=";
+const CORNELL_SEARCH_BASE = "https://cornell.primo.exlibrisgroup.com/discovery/search?vid=01CORNELL_INST:CORNELL&query=any,contains,";
+
+// Link to the paper through the Cornell Library: by DOI if there is one,
+// otherwise a library search for the title.
+function cornellLink(c: Citation): string | null {
+  if (c.doi) return CORNELL_PROXY_BASE + "https://doi.org/" + encodeURIComponent(c.doi);
+  if (c.referenceTitle) return CORNELL_SEARCH_BASE + encodeURIComponent(c.referenceTitle);
+  return null;
+}
+
+// A citation we could not check because the source was found but its full
+// text is not available to us (or only its abstract was compared).
+function needsPaper(c: Citation): boolean {
+  if (c.label !== "couldnt_check" && c.label !== null) return false;
+  if (c.existenceStatus !== "found") return false;
+  return c.fullTextStatus === "no_open_version" || c.fullTextStatus === "fetch_failed" || c.sourceBasis === "abstract";
+}
+
 export const EXACT_PASSAGE_NOTE =
   "Exact passage means we found the passage your sentence seems to rely on. It does not mean your citation is correct. Read it and decide.";
 
@@ -170,7 +190,8 @@ function UploadSource({ c, draftId }: { c: Citation; draftId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (c.referenceIndex === null || !c.citingSentence || c.sourceBasis === "uploaded") return null;
-  if (c.label !== "couldnt_check" && c.sourceBasis !== "abstract") return null;
+  if (!needsPaper(c) && c.sourceBasis !== "abstract") return null;
+  const cornell = cornellLink(c);
   const referenceIndex = c.referenceIndex;
 
   async function send(file: File) {
@@ -196,9 +217,16 @@ function UploadSource({ c, draftId }: { c: Citation; draftId: number }) {
   return (
     <div className="mt-4 border-t border-border pt-3 text-sm" data-testid={`panel-upload-source-${c.id}`}>
       <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} onChange={(e) => e.target.files?.[0] && void send(e.target.files[0])} />
-      <Button variant="outline" size="sm" className="rounded-sm" disabled={busy} onClick={() => input.current?.click()} data-testid={`button-upload-source-${c.id}`}>
-        {busy ? "Uploading…" : "Upload a PDF of this paper"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        {cornell && (
+          <a href={cornell} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline underline-offset-2" data-testid={`link-cornell-${c.id}`}>
+            Open through Cornell Library <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        )}
+        <Button variant="outline" size="sm" className="rounded-sm" disabled={busy} onClick={() => input.current?.click()} data-testid={`button-upload-source-${c.id}`}>
+          {busy ? "Uploading…" : "Upload this PDF"}
+        </Button>
+      </div>
       <p className="mt-2 text-xs text-muted-foreground">If you can download it (for example through the Cornell Library), we compare your sentence with it. The file is only used for this check, never shared, and deleted with your draft within 24 hours.</p>
       {error && <p role="alert" className="mt-2 text-red-800" data-testid={`text-upload-source-error-${c.id}`}>{error}</p>}
     </div>
@@ -323,6 +351,8 @@ export function CitationResults({ draftId }: { draftId: number }) {
     return n;
   }, [all]);
 
+  const needPaperCount = all.filter(needsPaper).length;
+
   const shown = useMemo(() => {
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return all
@@ -368,6 +398,11 @@ export function CitationResults({ draftId }: { draftId: number }) {
       <p className="mt-3 max-w-prose text-[17px] leading-relaxed text-foreground" data-testid="text-results-summary">
         We checked {all.length} citation{all.length === 1 ? "" : "s"}: {counts.citation_not_supported} Citation not supported, {counts.couldnt_check} Couldn't check, {counts.exact_passage} Exact passage.
       </p>
+      {needPaperCount > 0 && (
+        <p className="mt-4 max-w-prose text-[15px] leading-relaxed text-foreground" data-testid="text-need-paper">
+          {needPaperCount} citation{needPaperCount === 1 ? "" : "s"} couldn't be checked because the paper isn't free to read. Open {needPaperCount === 1 ? "it" : "them"} through Cornell Library and upload the PDFs to check them.
+        </p>
+      )}
       <p className="mt-4 max-w-prose border-l-2 border-blue-700 bg-blue-50 px-4 py-3 text-[15px] leading-relaxed text-foreground" role="note" data-testid="text-exact-passage-note">
         {EXACT_PASSAGE_NOTE}
       </p>

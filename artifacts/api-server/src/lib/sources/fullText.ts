@@ -5,7 +5,7 @@ import type { FullTextInfo, ParsedReference } from "../extract/parseReferences";
 import { semanticScholarOpenPdfs } from "./catalogues";
 import { abstractParagraphs, findAbstract } from "./abstracts";
 import { webLookupLinks } from "./webLookup";
-import { DownloadError, downloadPdf, LookupFailedError } from "./http";
+import { DownloadError, downloadPdf, hasKey, LookupFailedError } from "./http";
 import { containedSimilarity, normalise } from "./similarity";
 
 // Step 5 of the check: get the full text of each cited source that is
@@ -177,7 +177,8 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   const todo = [...bySourceKey.entries()].filter(([key]) => !results.has(key));
 
   // Sources with no link so far: ask Semantic Scholar, all in one request.
-  const needLinks = todo.map(([, row]) => row).filter((row) => !row.arxivId && row.doi && !(row.oaPdfUrls?.length) && !row.oaCheckedIn?.includes("semanticscholar"));
+  // Only with a key (SEMANTIC_SCHOLAR_API_KEY); without one it refuses too often.
+  const needLinks = !hasKey("SEMANTIC_SCHOLAR_API_KEY") ? [] : todo.map(([, row]) => row).filter((row) => !row.arxivId && row.doi && !(row.oaPdfUrls?.length) && !row.oaCheckedIn?.includes("semanticscholar"));
   if (needLinks.length > 0) {
     try {
       const found = await semanticScholarOpenPdfs(needLinks.map((row) => "DOI:" + row.doi));
@@ -220,15 +221,10 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
           const known = () => [...(row.arxivId ? [arxivPdf(row.arxivId)] : []), ...(row.oaPdfUrls ?? [])].filter((link, i, all) => all.indexOf(link) === i);
           let links = known();
           const askedBefore = row.oaCheckedIn ?? [];
-          if (links.length === 0) {
-            // "No open version" only when the catalogues really were asked.
-            const allAsked = askedBefore.includes("openalex") && (!row.doi || askedBefore.includes("semanticscholar"));
-            if (!allAsked) {
-              // Not saved, so it is tried again with the next draft.
-              results.set(key, failed(key, "catalogue_unreachable"));
-              continue;
-            }
-          }
+          // "No open version" is only claimed when the catalogues really were asked.
+          // If one could not be asked, the web lookup and the abstract still run,
+          // but nothing is saved, so the source is tried again with the next draft.
+          const allAsked = askedBefore.includes("openalex") && (!row.doi || !hasKey("SEMANTIC_SCHOLAR_API_KEY") || askedBefore.includes("semanticscholar"));
           // Nothing listed: look on the web. Also when the listed links fail below.
           const webLinks = async () => {
             if (askedBefore.includes(WEB_ASKED)) return false;
@@ -246,10 +242,14 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
           if (links.length === 0) {
             const asked = await webLinks();
             if (asked === null) {
-              results.set(key, failed(key, "catalogue_unreachable"));
+              results.set(key, await abstractInstead(key, row, failed(key, "catalogue_unreachable")));
               continue;
             }
             links = known();
+            if (links.length === 0 && !allAsked) {
+              results.set(key, await abstractInstead(key, row, failed(key, "catalogue_unreachable")));
+              continue;
+            }
             if (links.length === 0) {
               const info: FullTextInfo = { status: "no_open_version", sourceKey: key, problem: null, pageCount: null, paragraphCount: null, sentenceCount: null, fetchedFrom: null };
               await save(info, null);

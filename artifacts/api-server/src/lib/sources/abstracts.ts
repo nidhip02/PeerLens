@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "../contact";
 import { splitSentences } from "../extract/citations";
-import { LookupFailedError, politeGet } from "./http";
+import { hasKey, LookupFailedError, politeGet } from "./http";
 import { landingPageForDoi, plainText } from "./landingPage";
 
 // Fallback of step 5: when the full text of a source is not openly available,
@@ -81,7 +81,7 @@ export async function findAbstract(source: { doi: string | null; openalexId: str
   type Try = [AbstractText["from"], () => Promise<string | null>];
   const doi = source.doi;
   const tries: Try[] = [
-    ...(doi ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
+    ...(doi && hasKey("SEMANTIC_SCHOLAR_API_KEY") ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
     ["openalex", () => openAlexAbstract(source)],
     ...(doi
       ? ([
