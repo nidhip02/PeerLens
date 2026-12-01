@@ -6,12 +6,12 @@ import { CONTACT_EMAIL } from "../contact";
 // Nothing about a request is ever logged: the address contains the title of
 // a reference from a draft.
 
-export type Catalogue = "crossref" | "openalex" | "arxiv" | "doi.org" | "semanticscholar";
+export type Catalogue = "crossref" | "openalex" | "arxiv" | "doi.org" | "semanticscholar" | "unpaywall" | "europepmc";
 
 // Pause after each request to the same catalogue.
 // Crossref allows 3 a second; arXiv asks for one every 3 seconds.
 // Semantic Scholar allows about one a second without a key.
-const PAUSE_MS: Record<Catalogue, number> = { crossref: 500, openalex: 150, arxiv: 3000, "doi.org": 200, semanticscholar: 1100 };
+const PAUSE_MS: Record<Catalogue, number> = { crossref: 500, openalex: 150, arxiv: 3000, "doi.org": 200, semanticscholar: 1100, unpaywall: 200, europepmc: 200 };
 const ATTEMPTS = 4;
 const TIMEOUT_MS = 20_000;
 

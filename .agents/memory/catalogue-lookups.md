@@ -15,3 +15,6 @@ Observed 2026-11-23 from this workspace:
 **Why:** the first attempts produced many "lookup failed" results from 429s, and the OpenAlex allowance is easy to burn while testing.
 
 **How to apply:** test against papers already in the `sources` table where possible; do not clear that table casually; before a large test, read the remaining OpenAlex credits from the response header.
+
+## Web lookup for open PDFs
+Unpaywall (needs only a contact email) and Europe PMC answer without a key; ACL Anthology links can be built from the DOI (old ids upper case, new ids lower case; DOIs are stored lower case). Publisher PDF links that Unpaywall lists (for example The Lancet) usually refuse server downloads, so they still end as fetch failed. Paywalled books/journals (MIT Press) have no open copy anywhere.

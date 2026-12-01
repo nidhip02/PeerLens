@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { extractSourceText, PdfTooLongError, PdfUnreadableError } from "../extract";
 import type { FullTextInfo, ParsedReference } from "../extract/parseReferences";
 import { semanticScholarOpenPdfs } from "./catalogues";
+import { webLookupLinks } from "./webLookup";
 import { DownloadError, downloadPdf, LookupFailedError } from "./http";
 import { containedSimilarity, normalise } from "./similarity";
 
@@ -11,8 +12,10 @@ import { containedSimilarity, normalise } from "./similarity";
 //
 // Rules:
 //  - Only these links are downloaded: arXiv's own PDF for a source with an
-//    arXiv id, and the open-access PDF links returned by OpenAlex and
-//    Semantic Scholar. Publisher pages are never scraped.
+//    arXiv id, the open-access PDF links returned by OpenAlex and Semantic
+//    Scholar, and, when those give nothing that works, the open copies listed
+//    by the web lookup (webLookup.ts: Unpaywall, Europe PMC, ACL Anthology,
+//    arXiv by title). Publisher pages are never scraped.
 //  - 30 seconds per file, at most.
 //  - The stored text is the source's main body plus its abstract. Its
 //    reference list is never stored, so no passage can come from it.
@@ -179,24 +182,54 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
       while (next < todo.length) {
         const [key, row] = todo[next++];
         try {
-          const links = [...(row.arxivId ? [arxivPdf(row.arxivId)] : []), ...(row.oaPdfUrls ?? [])].filter((link, i, all) => all.indexOf(link) === i);
+          const known = () => [...(row.arxivId ? [arxivPdf(row.arxivId)] : []), ...(row.oaPdfUrls ?? [])].filter((link, i, all) => all.indexOf(link) === i);
+          let links = known();
+          const askedBefore = row.oaCheckedIn ?? [];
           if (links.length === 0) {
             // "No open version" only when the catalogues really were asked.
-            const asked = row.oaCheckedIn ?? [];
-            const allAsked = asked.includes("openalex") && (!row.doi || asked.includes("semanticscholar"));
+            const allAsked = askedBefore.includes("openalex") && (!row.doi || askedBefore.includes("semanticscholar"));
             if (!allAsked) {
               // Not saved, so it is tried again with the next draft.
               results.set(key, failed(key, "catalogue_unreachable"));
               continue;
             }
-            const info: FullTextInfo = { status: "no_open_version", sourceKey: key, problem: null, pageCount: null, paragraphCount: null, sentenceCount: null, fetchedFrom: null };
-            await save(info, null);
-            results.set(key, info);
-            continue;
           }
-          const { info, paragraphs } = await fetchOne(row, key, links);
-          await save(info, paragraphs);
-          results.set(key, info);
+          // Nothing listed: look on the web. Also when the listed links fail below.
+          const webLinks = async () => {
+            if (askedBefore.includes("web")) return false;
+            try {
+              const more = await webLookupLinks(row);
+              row.oaCheckedIn = [...(row.oaCheckedIn ?? []), "web"];
+              row.oaPdfUrls = [...new Set([...(row.oaPdfUrls ?? []), ...more])];
+              await db.update(sourcesTable).set({ oaPdfUrls: row.oaPdfUrls, oaCheckedIn: row.oaCheckedIn }).where(eq(sourcesTable.id, row.id));
+              return true;
+            } catch (error) {
+              if (error instanceof LookupFailedError) return null;
+              throw error;
+            }
+          };
+          if (links.length === 0) {
+            const asked = await webLinks();
+            if (asked === null) {
+              results.set(key, failed(key, "catalogue_unreachable"));
+              continue;
+            }
+            links = known();
+            if (links.length === 0) {
+              const info: FullTextInfo = { status: "no_open_version", sourceKey: key, problem: null, pageCount: null, paragraphCount: null, sentenceCount: null, fetchedFrom: null };
+              await save(info, null);
+              results.set(key, info);
+              continue;
+            }
+          }
+          let result = await fetchOne(row, key, links);
+          if (result.info.status !== "stored" && (await webLinks())) {
+            const extra = known().filter((link) => !links.includes(link));
+            if (extra.length > 0) result = await fetchOne(row, key, extra);
+          }
+          await save(result.info, result.paragraphs);
+          results.set(key, result.info);
+          continue;
         } catch {
           results.set(key, failed(key, "unreadable"));
         }
