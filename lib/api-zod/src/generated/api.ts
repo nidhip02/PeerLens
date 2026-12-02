@@ -239,7 +239,7 @@ export const ListDraftCitationsResponseItem = zod.object({
   "judgeAnswers": zod.array(zod.object({
   "judge": zod.int(),
   "model": zod.string().nullable(),
-  "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
+  "verdict": zod.enum(['matches', 'mismatch', 'unclear', 'skipped']),
   "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal('contradicts'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
   "confidence": zod.number().nullable(),
@@ -774,7 +774,7 @@ export const ListEvalResultsResponseItem = zod.object({
   "judgeAnswers": zod.array(zod.object({
   "judge": zod.int(),
   "model": zod.string().nullable(),
-  "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
+  "verdict": zod.enum(['matches', 'mismatch', 'unclear', 'skipped']),
   "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal('contradicts'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
   "confidence": zod.number().nullable(),

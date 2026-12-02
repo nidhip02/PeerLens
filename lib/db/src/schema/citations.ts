@@ -41,7 +41,8 @@ export interface JudgeAnswer {
   // 1, 2 or 3.
   judge: number;
   model: string | null;
-  verdict: "matches" | "mismatch" | "unclear";
+  // "skipped": the judge was not asked because it could not change the label.
+  verdict: "matches" | "mismatch" | "unclear" | "skipped";
   mismatchType: MismatchType | null;
   // The judge's one-sentence reason. It can repeat words of the draft, so
   // the cleanup sets it to null once the draft is past its 24 hours.

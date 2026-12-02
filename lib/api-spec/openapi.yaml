@@ -1149,7 +1149,7 @@ components:
           type: ["string", "null"]
         verdict:
           type: string
-          enum: [matches, mismatch, unclear]
+          enum: [matches, mismatch, unclear, skipped]
         mismatchType:
           type: ["string", "null"]
           enum: [number, scope, strength of wording, wrong population or setting, not mentioned, contradicts, null]

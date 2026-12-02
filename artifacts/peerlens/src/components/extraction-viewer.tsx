@@ -46,7 +46,7 @@ function Blocks({ blocks, showKind }: { blocks: ExtractedBlock[]; showKind?: boo
 }
 
 const LABEL_TEXT = { exact_passage: "Exact passage", citation_not_supported: "Citation not supported", couldnt_check: "Couldn't check" } as const;
-const VERDICT_TEXT = { matches: "matches", mismatch: "mismatch", unclear: "unclear" } as const;
+const VERDICT_TEXT = { matches: "matches", mismatch: "mismatch", unclear: "unclear", skipped: "not asked" } as const;
 const PROBLEM_TEXT = {
   invalid_answer: "answer was not in the form asked for, counted as unclear",
   no_answer: "no answer in time, counted as unclear",

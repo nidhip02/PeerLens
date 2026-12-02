@@ -251,6 +251,7 @@ export const JudgeAnswerVerdict = {
   matches: 'matches',
   mismatch: 'mismatch',
   unclear: 'unclear',
+  skipped: 'skipped',
 } as const;
 
 /**

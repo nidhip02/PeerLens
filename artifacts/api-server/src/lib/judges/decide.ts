@@ -102,3 +102,23 @@ export function decideLabel(facts: CitationFacts, rules: JudgeRules): Decision {
   // 6. Everything else.
   return done("couldnt_check", "unsure", facts.differs ? EXPLANATIONS.closestUnsure : facts.basis === "snippets" ? EXPLANATIONS.snippetsUnsure : facts.basis === "abstract" ? EXPLANATIONS.abstractOnlyUnsure : EXPLANATIONS.unsure);
 }
+
+// Whether judge 3 can still change the label after judges 1 and 2 answered.
+// Mirrors decideLabel: "Citation not supported" needs 2 mismatches with enough
+// average confidence; "Exact passage" needs every judge (or 2 of 3 under the
+// majority rule) to say "matches".
+export function needsThirdJudge(one: JudgeAnswer, two: JudgeAnswer, rules: JudgeRules): boolean {
+  const pair = [one, two];
+  const mismatches = pair.filter((a) => a.verdict === "mismatch");
+  const matches = pair.filter((a) => a.verdict === "matches");
+  if (mismatches.length === 2) {
+    const average = mismatches.reduce((sum, a) => sum + (a.confidence ?? 0), 0) / 2;
+    // Already "Citation not supported" (a third mismatch changes nothing, nor does anything else).
+    return average < rules.mismatchMinConfidence;
+  }
+  // One mismatch: a second one from judge 3 would make "Citation not supported".
+  if (mismatches.length === 1) return true;
+  // No mismatch: judge 3 matters only if "Exact passage" is still possible.
+  const needed = rules.exactPassageRule === "majority" ? 2 : 3;
+  return matches.length + 1 >= needed && matches.length > 0;
+}

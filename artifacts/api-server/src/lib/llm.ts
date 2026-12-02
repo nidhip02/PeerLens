@@ -92,10 +92,11 @@ export async function askForJson(system: string, user: string): Promise<string> 
 // The passage step can use its own model (LLM_MODEL_PASSAGE), so that it has
 // its own rate limit instead of sharing judge 1's. Same provider and key.
 export async function askForPassage(system: string, user: string): Promise<string> {
+  // The answer is a short list of sentence numbers or a few questions.
   const config = settings();
   if (!config) throw new LlmNotConfiguredError();
   const model = process.env.LLM_MODEL_PASSAGE?.trim();
-  return askProvider(model ? { ...config, model } : config, system, user);
+  return askProvider(model ? { ...config, model } : config, system, user, 60_000, { maxTokens: 300 });
 }
 
 // What the service said about its limits in its last answer, per model. The
@@ -140,8 +141,28 @@ async function waitForAllowance(key: string, estimatedTokens: number) {
 
 // Sends one question to a model and returns its answer as text.
 // Temperature 0: the same input should give the same answer.
-export async function askProvider(config: LlmProvider, system: string, user: string, timeoutMs = 60_000): Promise<string> {
+export interface AskOptions {
+  // Upper limit for the answer, in tokens. For a thinking model this includes
+  // the thinking, so it must leave room for it.
+  maxTokens?: number;
+}
+
+// Thinking ("reasoning") models spend most of their answer tokens thinking.
+// These get the lowest thinking setting their API allows. Groq: the gpt-oss
+// models accept "low"; the Qwen3 models accept "none".
+function reasoningSetting(model: string): string | null {
+  const name = model.toLowerCase();
+  if (name.includes("gpt-oss")) return "low";
+  if (name.includes("qwen3")) return "none";
+  return null;
+}
+
+// Models that rejected the reasoning setting: it is not sent to them again.
+const noReasoningSetting = new Set<string>();
+
+export async function askProvider(config: LlmProvider, system: string, user: string, timeoutMs = 60_000, options: AskOptions = {}): Promise<string> {
   const key = config.baseUrl + " " + config.model;
+  const reasoning = reasoningSetting(config.model);
   // Rough size of the question in tokens, plus room for the answer.
   const estimatedTokens = Math.ceil((system.length + user.length) / 3.5) + 600;
   for (let attempt = 0; ; attempt++) {
@@ -160,6 +181,8 @@ export async function askProvider(config: LlmProvider, system: string, user: str
             { role: "user", content: user },
           ],
           ...(noJsonMode.has(key) ? {} : { response_format: { type: "json_object" } }),
+          ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+          ...(reasoning && !noReasoningSetting.has(key) ? { reasoning_effort: reasoning } : {}),
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -172,17 +195,28 @@ export async function askProvider(config: LlmProvider, system: string, user: str
 
     rememberLimits(key, response.headers);
     if (response.ok) {
-      const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
+      const data = (await response.json()) as { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
       countUsage(config.model, data.usage?.prompt_tokens, data.usage?.completion_tokens);
       if (typeof data.usage?.prompt_tokens === "number") addRequests("ai_tokens_in", data.usage.prompt_tokens);
       if (typeof data.usage?.completion_tokens === "number") addRequests("ai_tokens_out", data.usage.completion_tokens);
       const content = data.choices?.[0]?.message?.content;
+      // An answer cut off by the token limit is not trusted: it counts as no answer.
+      if (data.choices?.[0]?.finish_reason === "length") {
+        countRequest("ai_cut_off");
+        return "";
+      }
       return typeof content === "string" ? content : "";
     }
 
     // Empty the reply without reading it into a log.
     await response.text().catch(() => "");
 
+    if (response.status === 400 && reasoning && !noReasoningSetting.has(key)) {
+      // The model may not know the reasoning setting: try again without it.
+      noReasoningSetting.add(key);
+      if (attempt >= 2) throw new LlmRequestError(400);
+      continue;
+    }
     if (response.status === 400 && !noJsonMode.has(key)) {
       // Either the switch is unknown, or the model's answer was not valid
       // JSON (Groq reports that as 400). Try once more without the switch.

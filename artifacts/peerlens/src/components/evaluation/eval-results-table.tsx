@@ -20,7 +20,7 @@ const FILTER_TEXT: Record<Filter, string> = {
   not_finished: "Not finished",
 };
 
-const VERDICT_TEXT: Record<JudgeAnswer["verdict"], string> = { matches: "Matches", mismatch: "Mismatch", unclear: "Unclear" };
+const VERDICT_TEXT: Record<JudgeAnswer["verdict"], string> = { matches: "Matches", mismatch: "Mismatch", unclear: "Unclear", skipped: "Not asked" };
 
 function Votes({ answers }: { answers: JudgeAnswer[] | null }) {
   if (!answers) return <span className="text-xs text-muted-foreground">Judges not asked</span>;

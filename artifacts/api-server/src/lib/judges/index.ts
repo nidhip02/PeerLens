@@ -43,9 +43,9 @@ export async function judgeCitations(requests: JudgeRequest[]): Promise<{ answer
       if (!result) continue;
       done.set(key, result);
       summary.judged++;
-      if (result.length === 3) summary.fullPanel++;
+      if (result.length === 3 && result[2].verdict !== "skipped") summary.fullPanel++;
       summary.votesWithoutAnswer += result.filter((a) => a.problem).length;
-      if (result.length === 3 && new Set(result.map((a) => a.verdict)).size > 1) summary.disagreed++;
+      if (result.length === 3 && result[2].verdict !== "skipped" && new Set(result.map((a) => a.verdict)).size > 1) summary.disagreed++;
     }
     answers[i] = result;
   }
