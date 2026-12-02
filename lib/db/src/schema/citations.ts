@@ -12,7 +12,7 @@ export const CITATION_LABELS = [
 export type CitationLabel = (typeof CITATION_LABELS)[number];
 
 // What kind of difference the judges saw between sentence and passage.
-export const MISMATCH_TYPES = ["number", "scope", "strength of wording", "wrong population or setting", "not mentioned"] as const;
+export const MISMATCH_TYPES = ["number", "scope", "strength of wording", "wrong population or setting", "not mentioned", "contradicts"] as const;
 export type MismatchType = (typeof MISMATCH_TYPES)[number];
 
 // Which rule of the judging step decided the label.
@@ -32,7 +32,8 @@ export type LabelRule = (typeof LABEL_RULES)[number];
 //  - full_text: the open-access full text of the source.
 //  - abstract: only the abstract (the full text is not openly available).
 //  - uploaded: a PDF of the source that the user uploaded for this draft.
-export const SOURCE_BASES = ["full_text", "abstract", "uploaded"] as const;
+//  - snippets: short passages Semantic Scholar returned for the citing sentence.
+export const SOURCE_BASES = ["full_text", "abstract", "uploaded", "snippets"] as const;
 export type SourceBasis = (typeof SOURCE_BASES)[number];
 
 // One AI judge's answer about one citation.
@@ -115,6 +116,9 @@ export const citationsTable = pgTable(
     // 1: found on the first try. 2: found after the search questions.
     // Null: no passage.
     passageRound: integer("passage_round"),
+    // True when no passage matched the claim and the closest one was shown
+    // instead. Such a citation can never be "Exact passage".
+    passageDiffers: boolean("passage_differs"),
     // How many sentence numbers the AI model returned that were thrown away
     // because they do not exist or were not among the sentences it was shown.
     passageIdsRejected: integer("passage_ids_rejected"),

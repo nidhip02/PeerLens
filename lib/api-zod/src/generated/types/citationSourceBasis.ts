@@ -17,4 +17,5 @@ export const CitationSourceBasis = {
   full_text: 'full_text',
   abstract: 'abstract',
   uploaded: 'uploaded',
+  snippets: 'snippets',
 } as const;

@@ -235,12 +235,12 @@ export const ListDraftCitationsResponseItem = zod.object({
   "label": zod.union([zod.literal('exact_passage'),zod.literal('citation_not_supported'),zod.literal('couldnt_check'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('Why the citation has its label. For the rule "mismatch" it is a judge\'s sentence; it is replaced by a general sentence once the draft is more than 24 hours old.'),
   "labelRule": zod.union([zod.literal('retracted'),zod.literal('not_found'),zod.literal('no_source'),zod.literal('no_passage'),zod.literal('not_judged'),zod.literal('mismatch'),zod.literal('match'),zod.literal('unsure'),zod.literal(null)]).nullable().describe('Which rule decided the label'),
-  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal('contradicts'),zod.literal(null)]).nullable(),
   "judgeAnswers": zod.array(zod.object({
   "judge": zod.int(),
   "model": zod.string().nullable(),
   "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
-  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal('contradicts'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
   "confidence": zod.number().nullable(),
   "problem": zod.union([zod.literal('invalid_answer'),zod.literal('no_answer'),zod.literal('not_set_up'),zod.literal(null)]).nullable().describe('Why the vote counts as unclear without a usable answer')
@@ -250,7 +250,8 @@ export const ListDraftCitationsResponseItem = zod.object({
   "mismatchMinConfidence": zod.number()
 }),zod.null()]),
   "fullTextStatus": zod.union([zod.literal('stored'),zod.literal('no_open_version'),zod.literal('fetch_failed'),zod.literal(null)]).nullable().describe('stored (the source\'s open-access text is saved), no_open_version, or fetch_failed. Null when it was not tried.'),
-  "sourceBasis": zod.union([zod.literal('full_text'),zod.literal('abstract'),zod.literal('uploaded'),zod.literal(null)]).nullable().describe('What the passage comes from. "abstract" means the full text is not openly available.'),
+  "sourceBasis": zod.union([zod.literal('full_text'),zod.literal('abstract'),zod.literal('uploaded'),zod.literal('snippets'),zod.literal(null)]).nullable().describe('What the passage comes from. "abstract" means the full text is not openly available.'),
+  "passageDiffers": zod.boolean().nullish().describe('True when no passage matched the claim and the closest passage is shown instead.'),
   "rechecking": zod.boolean().describe('True while the citation is checked again against a PDF the user uploaded.'),
   "passage": zod.string().nullable().describe('Word for word from the source. Pieces that are not next to each other are separated by " […] ".'),
   "passageLocation": zod.string().nullable().describe('Page of the source, such as "Page 4"'),
@@ -774,7 +775,7 @@ export const ListEvalResultsResponseItem = zod.object({
   "judge": zod.int(),
   "model": zod.string().nullable(),
   "verdict": zod.enum(['matches', 'mismatch', 'unclear']),
-  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal(null)]).nullable(),
+  "mismatchType": zod.union([zod.literal('number'),zod.literal('scope'),zod.literal('strength of wording'),zod.literal('wrong population or setting'),zod.literal('not mentioned'),zod.literal('contradicts'),zod.literal(null)]).nullable(),
   "explanation": zod.string().nullable().describe('The judge\'s one-sentence reason. Null once the draft is more than 24 hours old.'),
   "confidence": zod.number().nullable(),
   "problem": zod.union([zod.literal('invalid_answer'),zod.literal('no_answer'),zod.literal('not_set_up'),zod.literal(null)]).nullable().describe('Why the vote counts as unclear without a usable answer')

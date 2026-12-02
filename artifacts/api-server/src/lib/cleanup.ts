@@ -1,4 +1,4 @@
-import { citationsTable, db, draftExtractionsTable, draftSourceUploadsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
+import { citationsTable, db, draftExtractionsTable, draftSnippetsTable, draftSourceUploadsTable, draftsTable, pendingUploadsTable } from "@workspace/db";
 import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { CHECK_ERRORS } from "./checkJob";
 import { deleteStoredFile } from "./draftFiles";
@@ -69,6 +69,14 @@ export async function runCleanup(): Promise<CleanupResult> {
     for (const draftId of new Set(deleted.map((row) => row.draftId))) logger.info(`deleted uploaded source text of draft id ${draftId}`);
   } catch {
     logger.error("could not delete uploaded source text");
+  }
+
+  // Snippets found for a draft's sentences: deleted with the draft's text.
+  try {
+    const expiredIds = db.select({ id: draftsTable.id }).from(draftsTable).where(lt(draftsTable.deleteAfter, now));
+    await db.delete(draftSnippetsTable).where(inArray(draftSnippetsTable.draftId, expiredIds));
+  } catch {
+    logger.error("could not delete snippets");
   }
 
   // A judge's explanation can repeat words of the draft. Remove the judges'

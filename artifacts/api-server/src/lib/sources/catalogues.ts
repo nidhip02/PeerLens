@@ -3,7 +3,7 @@ import { LookupFailedError, politeGet } from "./http";
 
 // One paper as a catalogue describes it.
 export interface CatalogueRecord {
-  via: "crossref" | "arxiv" | "openalex" | "doi.org";
+  via: "crossref" | "arxiv" | "openalex" | "doi.org" | "semanticscholar";
   title: string | null;
   // Other ways the title may be written, such as "title: subtitle".
   titleVariants: string[];
@@ -14,6 +14,8 @@ export interface CatalogueRecord {
   doi: string | null;
   arxivId: string | null;
   openalexId: string | null;
+  // Set when Semantic Scholar knows the work.
+  s2PaperId?: string | null;
 }
 
 function parseJson(body: string): any {
@@ -294,13 +296,20 @@ export async function openAlexWork(id: { openalexId?: string | null; doi?: strin
 // ---------------------------------------------------------------------------
 // Semantic Scholar: open-access PDF links, for works OpenAlex has no link for.
 
-// Asks about many works in one request. ids are "DOI:<doi>" or "ARXIV:<id>".
-// Returns, per id, the PDF links Semantic Scholar lists (possibly none).
-export async function semanticScholarOpenPdfs(ids: string[]): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
+export interface SemanticScholarEntry {
+  urls: string[];
+  paperId: string | null;
+  abstract: string | null;
+}
+
+// Asks about many works in one request (up to 100 ids; the request carries
+// the API key). ids are "DOI:<doi>" or "ARXIV:<id>". Returns, per id, the PDF
+// links Semantic Scholar lists (possibly none), its paper id and the abstract.
+export async function semanticScholarBatch(ids: string[]): Promise<Map<string, SemanticScholarEntry>> {
+  const result = new Map<string, SemanticScholarEntry>();
   for (let start = 0; start < ids.length; start += 100) {
     const chunk = ids.slice(start, start + 100);
-    const answer = await politeGet("semanticscholar", "https://api.semanticscholar.org/graph/v1/paper/batch?fields=openAccessPdf,externalIds", { ids: chunk });
+    const answer = await politeGet("semanticscholar", "https://api.semanticscholar.org/graph/v1/paper/batch?fields=paperId,title,abstract,openAccessPdf,externalIds", { ids: chunk });
     if (answer.status !== 200) throw new LookupFailedError("semanticscholar");
     const papers = parseJson(answer.body);
     if (!Array.isArray(papers)) throw new LookupFailedError("semanticscholar");
@@ -311,8 +320,38 @@ export async function semanticScholarOpenPdfs(ids: string[]): Promise<Map<string
       // Semantic Scholar knows the arXiv version of this work.
       const arxiv = paper?.externalIds?.ArXiv;
       if (typeof arxiv === "string" && ARXIV_ID.test(arxiv)) urls.push(`https://arxiv.org/pdf/${arxiv}`);
-      result.set(id, [...new Set(urls)]);
+      result.set(id, {
+        urls: [...new Set(urls)],
+        paperId: typeof paper?.paperId === "string" ? paper.paperId : null,
+        abstract: typeof paper?.abstract === "string" && paper.abstract.trim() ? paper.abstract.replace(/\s+/g, " ").trim() : null,
+      });
     });
   }
   return result;
+}
+
+// Semantic Scholar's title search: the single best match, or null.
+export async function semanticScholarTitleMatch(title: string): Promise<CatalogueRecord | null> {
+  const params = new URLSearchParams({ query: title.slice(0, 300), fields: "paperId,title,year,authors,externalIds,venue" });
+  const answer = await politeGet("semanticscholar", `https://api.semanticscholar.org/graph/v1/paper/search/match?${params}`);
+  if (answer.status === 404) return null;
+  if (answer.status !== 200) throw new LookupFailedError("semanticscholar");
+  const paper = parseJson(answer.body)?.data?.[0];
+  if (!paper || typeof paper.title !== "string") return null;
+  const doi = typeof paper.externalIds?.DOI === "string" ? paper.externalIds.DOI.toLowerCase() : null;
+  const arxiv = typeof paper.externalIds?.ArXiv === "string" && ARXIV_ID.test(paper.externalIds.ArXiv) ? paper.externalIds.ArXiv : null;
+  return {
+    via: "semanticscholar",
+    title: paper.title,
+    titleVariants: [],
+    authors: (Array.isArray(paper.authors) ? paper.authors : [])
+      .map((a: any) => (typeof a?.name === "string" ? a.name.trim().split(/\s+/).slice(-1)[0] : ""))
+      .filter(Boolean),
+    year: typeof paper.year === "number" ? paper.year : null,
+    venue: typeof paper.venue === "string" && paper.venue ? paper.venue : null,
+    doi,
+    arxivId: arxiv,
+    openalexId: null,
+    s2PaperId: typeof paper.paperId === "string" ? paper.paperId : null,
+  };
 }

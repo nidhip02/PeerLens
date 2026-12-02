@@ -10,6 +10,8 @@ export interface JudgeRequest {
   marker: string | null;
   // The verified passage, or null when there is none (the judges are not asked).
   passage: string | null;
+  // The passage is only the closest one found, not one that matches the claim.
+  differs?: boolean;
 }
 
 export interface JudgeSummary {
@@ -34,10 +36,10 @@ export async function judgeCitations(requests: JudgeRequest[]): Promise<{ answer
   for (const [i, request] of requests.entries()) {
     if (!request.passage) continue;
     // The same sentence with the same passage gets the same answers.
-    const key = request.sentence + "\u0000" + request.passage;
+    const key = request.sentence + "\u0000" + request.passage + (request.differs ? "\u0000d" : "");
     let result = done.get(key);
     if (!result) {
-      result = await askJudges(request.sentence, request.marker, request.passage).catch(() => null) ?? undefined;
+      result = await askJudges(request.sentence, request.marker, request.passage, request.differs).catch(() => null) ?? undefined;
       if (!result) continue;
       done.set(key, result);
       summary.judged++;

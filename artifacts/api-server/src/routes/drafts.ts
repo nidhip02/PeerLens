@@ -125,6 +125,7 @@ router.get("/drafts/:id/citations", async (req, res) => {
       passageLocation: citationsTable.passageLocation,
       passageSentenceIds: citationsTable.passageSentenceIds,
       passageRound: citationsTable.passageRound,
+      passageDiffers: citationsTable.passageDiffers,
       labelRule: citationsTable.labelRule,
       mismatchType: citationsTable.mismatchType,
       judgeAnswers: citationsTable.judgeAnswers,

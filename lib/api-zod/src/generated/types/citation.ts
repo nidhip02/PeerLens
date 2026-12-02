@@ -110,6 +110,11 @@ export interface Citation {
      * @nullable
      */
   sourceBasis: CitationSourceBasis;
+  /**
+     * True when no passage matched the claim and the closest passage is shown instead.
+     * @nullable
+     */
+  passageDiffers?: boolean | null;
   /** True while the citation is checked again against a PDF the user uploaded. */
   rechecking: boolean;
   /**

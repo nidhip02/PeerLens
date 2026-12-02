@@ -174,6 +174,7 @@ export const CitationMismatchType = {
   strength_of_wording: 'strength of wording',
   wrong_population_or_setting: 'wrong population or setting',
   not_mentioned: 'not mentioned',
+  contradicts: 'contradicts',
 } as const;
 
 /**
@@ -187,6 +188,7 @@ export const CitationSourceBasis = {
   full_text: 'full_text',
   abstract: 'abstract',
   uploaded: 'uploaded',
+  snippets: 'snippets',
 } as const;
 
 /**
@@ -263,6 +265,7 @@ export const JudgeAnswerMismatchType = {
   strength_of_wording: 'strength of wording',
   wrong_population_or_setting: 'wrong population or setting',
   not_mentioned: 'not mentioned',
+  contradicts: 'contradicts',
 } as const;
 
 /**
@@ -416,6 +419,11 @@ export interface Citation {
      * @nullable
      */
   sourceBasis: CitationSourceBasis;
+  /**
+     * True when no passage matched the claim and the closest passage is shown instead.
+     * @nullable
+     */
+  passageDiffers?: boolean | null;
   /** True while the citation is checked again against a PDF the user uploaded. */
   rechecking: boolean;
   /**

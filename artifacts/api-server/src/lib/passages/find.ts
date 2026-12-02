@@ -1,7 +1,7 @@
 import type { SourceParagraph } from "@workspace/db";
 import { z } from "zod";
 import { askForPassage } from "../llm";
-import { retrieve, type Chunk, type SourceIndex } from "./retrieve";
+import { keywords, retrieve, type Chunk, type SourceIndex } from "./retrieve";
 
 // Step 6 of the check: find the passage in a source that the citing sentence
 // relies on. It works like a search engine's featured snippet: the passage
@@ -30,7 +30,9 @@ const MAX_SENTENCE_CHARS_SENT = 600;
 const MAX_CHUNK_CHARS_SENT = 1200;
 
 export type PassageResult =
-  | { status: "found"; round: 1 | 2; sentenceIds: string[]; passage: string; location: string; idsReturned: number; idsRejected: number }
+  // differs: the model found no passage that matches the claim, so this is the
+  // closest one by keywords. It is shown to the judges but can never give "Exact passage".
+  | { status: "found"; round: 1 | 2; sentenceIds: string[]; passage: string; location: string; idsReturned: number; idsRejected: number; differs?: boolean }
   // "none": two rounds found nothing. "error": the AI model could not be asked.
   | { status: "none" | "error"; idsReturned: number; idsRejected: number };
 
@@ -160,10 +162,29 @@ export async function findPassage(sentence: string, marker: string | null, index
         if (chunk && !merged.some((c) => c.order === chunk.order) && merged.length < ROUND_2_CHUNKS) merged.push(chunk);
       }
     }
-    return (await tryChunks(merged, 2)) ?? { status: "none", idsReturned, idsRejected };
+    const second = await tryChunks(merged, 2);
+    if (second) return second;
+    // Nothing matched the claim. Hand the closest piece to the judges instead of
+    // giving up: it may show a different number, method or result.
+    const closest = closestPassage(sentence, first[0] ?? merged[0], source);
+    return closest ? { status: "found", round: 2, ...closest, idsReturned, idsRejected, differs: true } : { status: "none", idsReturned, idsRejected };
   } catch {
     return { status: "error", idsReturned, idsRejected };
   }
+}
+
+// The up to 3 sentences of a piece that share the most keywords with the citing
+// sentence, as a verified passage (word for word from the source).
+function closestPassage(sentence: string, chunk: Chunk | undefined, source: string) {
+  if (!chunk) return null;
+  const wanted = new Set(keywords(sentence));
+  const scored = chunk.sentences.map((s) => ({ s, score: keywords(s.text).filter((w) => wanted.has(w)).length }));
+  const best = scored
+    .sort((a, b) => b.score - a.score || a.s.n - b.s.n)
+    .slice(0, MAX_SENTENCES)
+    .map(({ s }) => ({ paragraph: chunk.paragraph, n: s.n, page: chunk.page, text: s.text }))
+    .sort((a, b) => a.n - b.n);
+  return buildPassage(best, source);
 }
 
 // Rebuilds a passage from sentence numbers saved earlier. The passage is cut

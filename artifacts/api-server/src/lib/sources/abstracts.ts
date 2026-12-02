@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "../contact";
 import { splitSentences } from "../extract/citations";
-import { LookupFailedError, politeGet } from "./http";
+import { hasKey, LookupFailedError, politeGet } from "./http";
 import { landingPageForDoi, plainText } from "./landingPage";
 
 // Fallback of step 5: when the full text of a source is not openly available,
@@ -84,12 +84,21 @@ async function landingPageAbstract(doi: string, title: string | null): Promise<s
 
 // The abstract of one source, or null if no catalogue has a usable one.
 // Throws LookupFailedError only if nothing was found and a catalogue could not be asked.
-export async function findAbstract(source: { doi: string | null; openalexId: string | null; title?: string | null }): Promise<AbstractText | null> {
+export async function findAbstract(source: {
+  doi: string | null;
+  openalexId: string | null;
+  title?: string | null;
+  // The abstract saved from Semantic Scholar's batch lookup, used first.
+  savedAbstract?: string | null;
+  // The batch lookup already asked Semantic Scholar: no single request needed.
+  semanticScholarAsked?: boolean;
+}): Promise<AbstractText | null> {
+  if (usable(source.savedAbstract ?? null)) return { text: source.savedAbstract!, from: "semanticscholar" };
   let couldNotAsk: LookupFailedError | null = null;
   type Try = [AbstractText["from"], () => Promise<string | null>];
   const doi = source.doi;
   const tries: Try[] = [
-    ...(doi ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
+    ...(doi && !source.semanticScholarAsked && hasKey("SEMANTIC_SCHOLAR_API_KEY") ? ([["semanticscholar", () => semanticScholarAbstract(doi)]] as Try[]) : []),
     ["openalex", () => openAlexAbstract(source)],
     ...(doi
       ? ([

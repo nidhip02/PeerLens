@@ -1103,7 +1103,7 @@ components:
           description: Which rule decided the label
         mismatchType:
           type: ["string", "null"]
-          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, null]
+          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, contradicts, null]
         judgeAnswers:
           type: ["array", "null"]
           items:
@@ -1117,8 +1117,11 @@ components:
           $ref: "#/components/schemas/FullTextStatus"
         sourceBasis:
           type: ["string", "null"]
-          enum: [full_text, abstract, uploaded, null]
+          enum: [full_text, abstract, uploaded, snippets, null]
           description: What the passage comes from. "abstract" means the full text is not openly available.
+        passageDiffers:
+          type: ["boolean", "null"]
+          description: True when no passage matched the claim and the closest passage is shown instead.
         rechecking:
           type: boolean
           description: True while the citation is checked again against a PDF the user uploaded.
@@ -1149,7 +1152,7 @@ components:
           enum: [matches, mismatch, unclear]
         mismatchType:
           type: ["string", "null"]
-          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, null]
+          enum: [number, scope, strength of wording, wrong population or setting, not mentioned, contradicts, null]
         explanation:
           type: ["string", "null"]
           description: The judge's one-sentence reason. Null once the draft is more than 24 hours old.

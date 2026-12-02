@@ -70,6 +70,10 @@ export const sourcesTable = pgTable("sources", {
   oaPdfUrls: jsonb("oa_pdf_urls").$type<string[]>(),
   // Which catalogues were asked for links: openalex, semanticscholar.
   oaCheckedIn: jsonb("oa_checked_in").$type<string[]>(),
+  // Semantic Scholar's id for this work and its public abstract, saved from the
+  // batch lookup so no separate abstract request is needed afterwards.
+  s2PaperId: text("s2_paper_id"),
+  s2Abstract: text("s2_abstract"),
 });
 
 export type Source = typeof sourcesTable.$inferSelect;

@@ -18,4 +18,5 @@ export const CitationMismatchType = {
   strength_of_wording: 'strength of wording',
   wrong_population_or_setting: 'wrong population or setting',
   not_mentioned: 'not mentioned',
+  contradicts: 'contradicts',
 } as const;

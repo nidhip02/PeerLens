@@ -2,10 +2,10 @@ import { db, sourcesTable, sourceTextsTable, type FullTextStatus, type Source } 
 import { eq, inArray } from "drizzle-orm";
 import { extractSourceText, PdfTooLongError, PdfUnreadableError } from "../extract";
 import type { FullTextInfo, ParsedReference } from "../extract/parseReferences";
-import { semanticScholarOpenPdfs } from "./catalogues";
+import { semanticScholarBatch } from "./catalogues";
 import { abstractParagraphs, findAbstract } from "./abstracts";
 import { webLookupLinks } from "./webLookup";
-import { DownloadError, downloadPdf, LookupFailedError } from "./http";
+import { DownloadError, downloadPdf, hasKey, LookupFailedError } from "./http";
 import { containedSimilarity, normalise } from "./similarity";
 
 // Step 5 of the check: get the full text of each cited source that is
@@ -178,15 +178,27 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   }
   const todo = [...bySourceKey.entries()].filter(([key]) => !results.has(key));
 
-  // Sources with no link so far: ask Semantic Scholar, all in one request.
-  const needLinks = todo.map(([, row]) => row).filter((row) => !row.arxivId && row.doi && !(row.oaPdfUrls?.length) && !row.oaCheckedIn?.includes("semanticscholar"));
-  if (needLinks.length > 0) {
+  // Ask Semantic Scholar about all sources it has not been asked about, in one
+  // batch request: it returns PDF links, its paper id and the abstract, which
+  // are saved so no separate abstract request is needed later. Only used with
+  // an API key (without one it refuses too often).
+  const needS2 = hasKey("SEMANTIC_SCHOLAR_API_KEY")
+    ? todo.map(([, row]) => row).filter((row) => (row.doi || row.arxivId) && !row.oaCheckedIn?.includes("semanticscholar"))
+    : [];
+  if (needS2.length > 0) {
+    const idOf = (row: Source) => (row.doi ? "DOI:" + row.doi : "ARXIV:" + row.arxivId);
     try {
-      const found = await semanticScholarOpenPdfs(needLinks.map((row) => "DOI:" + row.doi));
-      for (const row of needLinks) {
-        row.oaPdfUrls = found.get("DOI:" + row.doi) ?? [];
+      const found = await semanticScholarBatch(needS2.map(idOf));
+      for (const row of needS2) {
+        const entry = found.get(idOf(row));
+        row.oaPdfUrls = [...new Set([...(row.oaPdfUrls ?? []), ...(entry?.urls ?? [])])];
         row.oaCheckedIn = [...(row.oaCheckedIn ?? []), "semanticscholar"];
-        await db.update(sourcesTable).set({ oaPdfUrls: row.oaPdfUrls, oaCheckedIn: row.oaCheckedIn }).where(eq(sourcesTable.id, row.id));
+        row.s2PaperId = entry?.paperId ?? row.s2PaperId;
+        row.s2Abstract = entry?.abstract ?? row.s2Abstract;
+        await db
+          .update(sourcesTable)
+          .set({ oaPdfUrls: row.oaPdfUrls, oaCheckedIn: row.oaCheckedIn, s2PaperId: row.s2PaperId, s2Abstract: row.s2Abstract })
+          .where(eq(sourcesTable.id, row.id));
       }
     } catch (error) {
       if (!(error instanceof LookupFailedError)) throw error;
@@ -198,7 +210,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
   // original outcome stays if there is none or the catalogues cannot be asked.
   const abstractInstead = async (key: string, row: Source, outcome: FullTextInfo): Promise<FullTextInfo> => {
     try {
-      const found = await findAbstract(row);
+      const found = await findAbstract({ ...row, savedAbstract: row.s2Abstract, semanticScholarAsked: !!row.oaCheckedIn?.includes("semanticscholar") });
       if (!found) return outcome;
       const paragraphs = abstractParagraphs(found.text);
       const info: FullTextInfo = {
@@ -225,7 +237,7 @@ export async function fetchSourceTexts(references: ParsedReference[], foundKeys:
           // "No open version" is only claimed when the catalogues really were asked.
           // If one could not be asked, the web lookup and the abstract still run,
           // but nothing is saved, so the source is tried again with the next draft.
-          const allAsked = askedBefore.includes("openalex") && (!row.doi || askedBefore.includes("semanticscholar"));
+          const allAsked = askedBefore.includes("openalex") && (!row.doi || askedBefore.includes("semanticscholar") || !hasKey("SEMANTIC_SCHOLAR_API_KEY"));
           // Nothing listed: look on the web. Also when the listed links fail below.
           const webLinks = async () => {
             if (askedBefore.includes(WEB_ASKED)) return false;

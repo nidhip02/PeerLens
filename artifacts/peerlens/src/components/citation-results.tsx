@@ -313,7 +313,7 @@ function Row({ c, draftId }: { c: Citation; draftId: number }) {
               </div>
               <div className="bg-card p-4">
                 <p className={cn(mono, "text-muted-foreground")}>
-                  {c.sourceBasis === "abstract" ? "Abstract of the source (full text not available)" : c.sourceBasis === "uploaded" ? "Passage from the PDF you uploaded" : "Passage from the source"}{c.passageLocation ? ` · ${c.passageLocation}` : ""}
+                  {c.sourceBasis === "abstract" ? "Abstract of the source (full text not available)" : c.sourceBasis === "uploaded" ? "Passage from the PDF you uploaded" : c.sourceBasis === "snippets" ? "Short passage from the paper (found by Semantic Scholar)" : c.passageDiffers ? "Closest passage in the source (it may not be about this claim)" : "Passage from the source"}{c.passageLocation ? ` · ${c.passageLocation}` : ""}
                 </p>
                 <p className="mt-2 font-serif text-[15px] leading-relaxed" data-testid={`text-passage-${c.id}`}>{c.passage}</p>
                 <p className="mt-2 text-xs text-muted-foreground">Copied word for word from the source. […] marks text that was left out between two pieces.</p>

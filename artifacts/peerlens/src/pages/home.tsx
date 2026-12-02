@@ -114,6 +114,7 @@ export default function Home() {
         <ul className="mt-6 max-w-2xl list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-foreground" data-testid="list-privacy">
           <li>Your draft and its text are deleted within 24 hours.</li>
           <li>Your draft is never used for training.</li>
+          <li>To find passages, we send the citing sentence to Semantic Scholar's search.</li>
         </ul>
         <Button
           size="lg"

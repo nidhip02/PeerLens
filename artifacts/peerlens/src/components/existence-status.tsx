@@ -9,7 +9,7 @@ interface Props {
   foundVia?: string | null;
 }
 
-const VIA: Record<string, string> = { crossref: "Crossref", arxiv: "arXiv", openalex: "OpenAlex", "doi.org": "doi.org" };
+const VIA: Record<string, string> = { crossref: "Crossref", arxiv: "arXiv", openalex: "OpenAlex", "doi.org": "doi.org", semanticscholar: "Semantic Scholar" };
 const tag = "font-mono text-[11px] uppercase tracking-[0.08em]";
 
 export function ExistenceStatus({ status, kind, matchedTitle, foundVia }: Props) {

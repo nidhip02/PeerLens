@@ -8,6 +8,7 @@ import { logger } from "./logger";
 import { newTimings, timed, withTimings } from "./timing";
 import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
 import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION, type SourceCache } from "./passages";
+import { snippetsFor } from "./sources/snippets";
 import { checkReferencesExist } from "./sources/existence";
 import { CATALOGUE_UNREACHABLE_EXPLANATION, FETCH_FAILED_EXPLANATION, fetchSourceTexts, NO_OPEN_VERSION_EXPLANATION } from "./sources/fullText";
 import { recordTrustSignals } from "./sources/trust";
@@ -207,27 +208,35 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
     const reference = references[pair.referenceIndex - 1];
     const fullTextOf = reference.fullText;
 
+    // No full text (only an abstract, or nothing): ask Semantic Scholar for short
+    // passages from inside the paper that fit this sentence.
+    let sourceKey = fullTextOf?.status === "stored" ? fullTextOf.sourceKey : null;
+    let snippetKey: string | null = null;
+    const noFullText = !fullTextOf || fullTextOf.status !== "stored" || fullTextOf.kind === "abstract";
+    if (noFullText && reference.existenceStatus === "found" && reference.trust?.retractionStatus !== "retracted") {
+      snippetKey = await timed(timings, "snippet_search", () => snippetsFor(draftId, reference.index, pair.sentence, { doi: reference.doi ?? null, arxivId: reference.arxivId ?? null }));
+      if (snippetKey) sourceKey = snippetKey;
+    }
+
     // Step 6: the passage in the source that the citing sentence relies on.
-    const passages = await timed(timings, "passage_search", () =>
-      findPassages([{ sentence: pair.sentence, marker: pair.marker, sourceKey: fullTextOf?.status === "stored" ? fullTextOf.sourceKey : null }], sources),
-    );
+    const passages = await timed(timings, "passage_search", () => findPassages([{ sentence: pair.sentence, marker: pair.marker, sourceKey }], sources));
     for (const key of Object.keys(passageSummary) as (keyof typeof passageSummary)[]) passageSummary[key] += passages.summary[key];
     const passage = passages.results[0];
 
     // Step 7: three AI judges compare the sentence with the passage. They only
     // vote; the label is decided by fixed rules.
     const ask = passage?.status === "found" && reference.trust?.retractionStatus !== "retracted";
-    const judged = await timed(timings, "judges", () => judgeCitations([{ sentence: pair.sentence, marker: pair.marker, passage: ask ? passage.passage : null }]));
+    const judged = await timed(timings, "judges", () => judgeCitations([{ sentence: pair.sentence, marker: pair.marker, passage: ask ? passage.passage : null, differs: ask && passage.differs }]));
     for (const key of Object.keys(judgeSummary) as (keyof typeof judgeSummary)[]) judgeSummary[key] += judged.summary[key];
 
     const found = passage?.status === "found" ? passage : null;
     // No readable source: the citation can only be "Couldn't check".
-    const unreadable = fullTextOf && fullTextOf.status !== "stored" ? fullTextOf.status : null;
-    const basis = fullTextOf?.status === "stored" ? (fullTextOf.kind === "abstract" ? ("abstract" as const) : ("full_text" as const)) : null;
+    const unreadable = !snippetKey && fullTextOf && fullTextOf.status !== "stored" ? fullTextOf.status : null;
+    const basis = snippetKey ? ("snippets" as const) : fullTextOf?.status === "stored" ? (fullTextOf.kind === "abstract" ? ("abstract" as const) : ("full_text" as const)) : null;
     const noPassageExplanation =
       unreadable === "no_open_version" ? NO_OPEN_VERSION_EXPLANATION
       : unreadable === "fetch_failed" ? (fullTextOf?.problem === "catalogue_unreachable" ? CATALOGUE_UNREACHABLE_EXPLANATION : FETCH_FAILED_EXPLANATION)
-      : passage?.status === "none" ? (basis === "abstract" ? EXPLANATIONS.abstractNoPassage : NO_PASSAGE_EXPLANATION)
+      : passage?.status === "none" ? (basis === "abstract" ? EXPLANATIONS.abstractNoPassage : basis === "snippets" ? EXPLANATIONS.snippetsUnsure : NO_PASSAGE_EXPLANATION)
       : passage?.status === "error" ? PASSAGE_ERROR_EXPLANATION
       : null;
     const decision = decideLabel(
@@ -238,6 +247,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
         noPassageExplanation,
         hasPassage: found !== null,
         basis,
+        differs: found?.differs === true,
         answers: judged.answers[0],
       },
       rules,
@@ -256,6 +266,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
         passageLocation: found?.location ?? null,
         passageSentenceIds: found?.sentenceIds ?? null,
         passageRound: found?.round ?? null,
+        passageDiffers: found ? found.differs === true : null,
         passageIdsRejected: passage ? passage.idsRejected : null,
       })
       .where(and(eq(citationsTable.draftId, draftId), eq(citationsTable.position, i + 1)));

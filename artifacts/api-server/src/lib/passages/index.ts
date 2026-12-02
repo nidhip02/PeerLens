@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { db, draftSourceUploadsTable, passageCacheTable, sourceTextsTable } from "@workspace/db";
+import { db, draftSnippetsTable, draftSourceUploadsTable, passageCacheTable, sourceTextsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { llmConfigured } from "../llm";
 import { findPassage, passageFromIds, squashedSource, type PassageResult } from "./find";
@@ -45,8 +45,12 @@ export async function findPassages(requests: PassageRequest[], sources: SourceCa
     if (source === undefined) {
       // "upload:<id>" is a paper the user uploaded for their own draft.
       const uploadId = request.sourceKey.startsWith("upload:") ? Number(request.sourceKey.slice(7)) : null;
+      // "snippets:<id>" is a row of draft_snippets: passages found for this draft only.
+      const snippetsId = request.sourceKey.startsWith("snippets:") ? Number(request.sourceKey.slice(9)) : null;
       const [row] =
-        uploadId !== null
+        snippetsId !== null
+          ? await db.select({ paragraphs: draftSnippetsTable.paragraphs }).from(draftSnippetsTable).where(eq(draftSnippetsTable.id, snippetsId)).catch(() => [])
+        : uploadId !== null
           ? await db.select({ paragraphs: draftSourceUploadsTable.paragraphs }).from(draftSourceUploadsTable).where(eq(draftSourceUploadsTable.id, uploadId)).catch(() => [])
           : await db
               .select({ paragraphs: sourceTextsTable.paragraphs })
@@ -64,8 +68,8 @@ export async function findPassages(requests: PassageRequest[], sources: SourceCa
     let result = done.get(key);
     if (!result) {
       // Asked before for the same source text and the same sentence? Uploaded
-      // papers belong to one draft and are never saved in the shared table.
-      const cacheKey = request.sourceKey.startsWith("upload:")
+      // papers and snippets belong to one draft and are never saved in the shared table.
+      const cacheKey = request.sourceKey.startsWith("upload:") || request.sourceKey.startsWith("snippets:")
         ? null
         : createHash("sha256").update(source.hash + "\u0000" + request.sentence.replace(/\s+/g, " ").trim()).digest("hex");
       if (cacheKey) {
@@ -82,7 +86,7 @@ export async function findPassages(requests: PassageRequest[], sources: SourceCa
         }
       }
       result = await findPassage(request.sentence, request.marker, source.index, source.text);
-      if (cacheKey && result.status === "found") {
+      if (cacheKey && result.status === "found" && !result.differs) {
         await db.insert(passageCacheTable).values({ key: cacheKey, sentenceIds: result.sentenceIds, round: result.round }).onConflictDoNothing().catch(() => {});
       }
       done.set(key, result);

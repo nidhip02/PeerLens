@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { db, sourcesTable, type ExistenceStatus, type Source } from "@workspace/db";
 import { inArray } from "drizzle-orm";
 import type { ParsedReference } from "../extract/parseReferences";
-import { arxivByIds, crossrefByDoi, crossrefSearch, doiIsRegistered, openAlexSearch, type CatalogueRecord } from "./catalogues";
+import { arxivByIds, crossrefByDoi, crossrefSearch, doiIsRegistered, openAlexSearch, semanticScholarTitleMatch, type CatalogueRecord } from "./catalogues";
 import { hasKey, LookupFailedError } from "./http";
 import { landingPageAt } from "./landingPage";
 import { webSearch } from "./webLookup";
@@ -85,6 +85,7 @@ async function save(key: string, entry: Entry) {
     venue: r?.venue ?? null,
     foundVia: r?.via ?? null,
     checkedAt: new Date(),
+    ...(r?.s2PaperId ? { s2PaperId: r.s2PaperId } : {}),
   };
   await db.insert(sourcesTable).values({ lookupKey: key, ...values }).onConflictDoUpdate({ target: sourcesTable.lookupKey, set: values });
 }
@@ -179,6 +180,17 @@ async function searchByTitle(reference: ParsedReference, entryText: string): Pro
     const years = reference.year ? [reference.year] : yearsIn(reference.raw);
     const viaOpenAlex = consider(await openAlexSearch(title, years.length === 1 ? years[0] : null));
     if (viaOpenAlex) return { status: "found", record: viaOpenAlex };
+  }
+  // Semantic Scholar's title match (only with its API key). Its answer is judged
+  // exactly like the others (title, year, authors). If it names a DOI, that DOI
+  // is looked up in Crossref and the Crossref record is preferred.
+  if (title && hasKey("SEMANTIC_SCHOLAR_API_KEY")) {
+    const match = await semanticScholarTitleMatch(title);
+    if (match) {
+      const viaCrossref = match.doi ? await crossrefByDoi(match.doi) : null;
+      const checked = consider([...(viaCrossref ? [{ ...viaCrossref, s2PaperId: match.s2PaperId }] : []), match]);
+      if (checked) return { status: "found", record: checked };
+    }
   }
   // Last resort, only with a web search key: search the web for the title and
   // take the DOIs that the result pages carry (in their address or their

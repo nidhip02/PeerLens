@@ -113,3 +113,23 @@ export const draftSourceUploadsTable = pgTable(
 
 export type InsertDraft = typeof draftsTable.$inferInsert;
 export type Draft = typeof draftsTable.$inferSelect;
+
+// Passages Semantic Scholar's snippet search returned for one citing sentence of
+// one draft. The key is a one-way hash of the sentence, so the sentence itself is
+// not stored; the passages are public text of the cited paper. Private to the
+// draft: never shared, deleted by cleanup at 24 hours and with the draft.
+export const draftSnippetsTable = pgTable(
+  "draft_snippets",
+  {
+    id: serial("id").primaryKey(),
+    draftId: integer("draft_id")
+      .notNull()
+      .references(() => draftsTable.id, { onDelete: "cascade" }),
+    referenceIndex: integer("reference_index").notNull(),
+    sentenceHash: text("sentence_hash").notNull(),
+    // Empty when Semantic Scholar had no usable snippet (also remembered).
+    paragraphs: jsonb("paragraphs").$type<SourceParagraph[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("draft_snippets_unique").on(table.draftId, table.referenceIndex, table.sentenceHash)],
+);
