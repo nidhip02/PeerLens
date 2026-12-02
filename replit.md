@@ -72,7 +72,7 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - `@google-cloud/storage` must stay on version 7 (see `.agents/memory`).
 
 ## Background check of a draft
-- Starts by itself after upload (`artifacts/api-server/src/lib/checkJob.ts`). It runs inside the API server, one draft at a time, outside any web request. Drafts left unfinished by a restart are picked up when the server starts; a draft is given up on after 3 attempts.
+- Starts by itself after upload (`artifacts/api-server/src/lib/checkJob.ts`). It runs inside the API server, one draft at a time, outside any web request. Drafts left unfinished by a restart are picked up when the server starts; a draft is given up on after 3 real failures (`drafts.check_failures`); picking a check up again after a restart is not a failure (`check_resumes`, safety stop at 20).
 - Status goes Checking → Done, or Failed with a message from `CHECK_ERRORS`. Messages must never contain draft text. Logs carry only the draft id and the kind of error.
 - One bad reference or citation must never fail the draft: keep it as raw text / "Couldn't check" and continue.
 - Steps 1 to 4 exist so far (step 3: do references exist; step 4: trust signals; both described below). Step 1: read the PDF, separate the main body from headers, footers, captions, footnotes, title block and tables (`lib/extract/`), split the reference list, find DOIs and arXiv ids by pattern, and ask the LLM for title, authors, year, venue. Step 2 (`lib/extract/citations.ts`, pattern matching only, no LLM): split the body into sentences, find numbered and author-year citations, link each to a reference, and save one `citations` row per sentence + reference pair, at most 150 per draft in reading order. Citations that cannot be linked are skipped and counted in `drafts.citation_markers_missed`; the total found is in `drafts.citations_found`. "Done" does not yet mean citations were checked: rows have no label yet. Later steps go where the comment in `checkJob.ts` says.
@@ -193,3 +193,10 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Check timings
 - Every check saves numbers only (step times in ms, counts, outside requests per catalogue) in `drafts.check_timings` (`lib/timing.ts`); the last 10 of the admin's own drafts show on /admin under "How long the last checks took".
 - Slowest step is passage search: Groq's ~8,000 tokens a minute limit makes calls wait and retry. Smaller requests (3 pieces of 4 sentences) helped only a little; a provider with a higher allowance is the real fix.
+
+## Saved progress, passage cache, per-model limits (branch speed-and-reliability)
+- The database pool has an `error` handler (`lib/db/src/index.ts`). Without it, Postgres closing an idle connection crashed the whole server, which produced the 500s on health checks.
+- Steps 1 to 5 are saved in `draft_extractions` (`steps_done = 'sources'`) and empty `citations` rows are created. Each citation's passage, judge answers and label are saved when that citation finishes. After a restart the check skips the saved steps and carries on with the first citation without a label. Re-running from admin clears `steps_done`.
+- `passage_cache` (shared table): key = one-way hash of source text + citing sentence; value = sentence numbers and round only. The passage is rebuilt from the stored source and re-checked word for word. Judge answers are NOT cached in a shared table because their sentences can repeat draft words. Uploaded papers are never cached there.
+- Each piece shown to the passage model is cut at about 1,200 characters; top 3 pieces by BM25 + local reranker.
+- `lib/llm.ts` reads Groq's `x-ratelimit-remaining-tokens` / `reset-tokens` per model and waits only when a question would not fit. Optional secret `LLM_MODEL_PASSAGE` gives the passage step its own model (same provider and key). Counts `ai_calls`, `ai_tokens_in/out`, `ai_429`, `ai_waits_for_limit` go in `check_timings.requests`.

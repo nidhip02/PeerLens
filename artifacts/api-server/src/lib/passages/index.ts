@@ -1,7 +1,9 @@
-import { db, draftSourceUploadsTable, sourceTextsTable } from "@workspace/db";
+import { createHash } from "node:crypto";
+import { db, draftSourceUploadsTable, passageCacheTable, sourceTextsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { llmConfigured } from "../llm";
-import { findPassage, squashedSource, type PassageResult } from "./find";
+import { findPassage, passageFromIds, squashedSource, type PassageResult } from "./find";
+import { countRequest } from "../timing";
 import { buildIndex, type SourceIndex } from "./retrieve";
 
 // Shown to the user on a citation.
@@ -29,12 +31,13 @@ export interface PassageSummary {
 // Looks for a passage for every request that has stored source text, one
 // after the other (the free AI service limits requests per minute). Returns
 // one result per request, null where nothing was tried. Never throws.
-export async function findPassages(requests: PassageRequest[]): Promise<{ results: (PassageResult | null)[]; summary: PassageSummary }> {
+export type SourceCache = Map<string, { index: SourceIndex; text: string; hash: string } | null>;
+
+export async function findPassages(requests: PassageRequest[], sources: SourceCache = new Map()): Promise<{ results: (PassageResult | null)[]; summary: PassageSummary }> {
   const summary: PassageSummary = { tried: 0, round1: 0, round2: 0, none: 0, errors: 0, idsReturned: 0, idsRejected: 0 };
   const results: (PassageResult | null)[] = requests.map(() => null);
   if (!llmConfigured()) return { results, summary };
 
-  const sources = new Map<string, { index: SourceIndex; text: string } | null>();
   const done = new Map<string, PassageResult>();
   for (const [i, request] of requests.entries()) {
     if (!request.sourceKey) continue;
@@ -50,7 +53,8 @@ export async function findPassages(requests: PassageRequest[]): Promise<{ result
               .from(sourceTextsTable)
               .where(and(eq(sourceTextsTable.sourceKey, request.sourceKey), eq(sourceTextsTable.status, "stored")))
               .catch(() => []);
-      source = row?.paragraphs ? { index: buildIndex(row.paragraphs), text: squashedSource(row.paragraphs) } : null;
+      const text = row?.paragraphs ? squashedSource(row.paragraphs) : null;
+      source = row?.paragraphs && text !== null ? { index: buildIndex(row.paragraphs), text, hash: createHash("sha256").update(text).digest("hex") } : null;
       sources.set(request.sourceKey, source);
     }
     if (!source) continue;
@@ -59,7 +63,28 @@ export async function findPassages(requests: PassageRequest[]): Promise<{ result
     const key = request.sourceKey + "\u0000" + request.sentence;
     let result = done.get(key);
     if (!result) {
+      // Asked before for the same source text and the same sentence? Uploaded
+      // papers belong to one draft and are never saved in the shared table.
+      const cacheKey = request.sourceKey.startsWith("upload:")
+        ? null
+        : createHash("sha256").update(source.hash + "\u0000" + request.sentence.replace(/\s+/g, " ").trim()).digest("hex");
+      if (cacheKey) {
+        const [saved] = await db.select().from(passageCacheTable).where(eq(passageCacheTable.key, cacheKey)).catch(() => []);
+        const built = saved ? passageFromIds(saved.sentenceIds, source.index, source.text) : null;
+        if (saved && built) {
+          countRequest("passage_cache_hits");
+          result = { status: "found", round: saved.round === 2 ? 2 : 1, ...built, idsReturned: 0, idsRejected: 0 };
+          done.set(key, result);
+          summary.tried++;
+          summary[result.round === 1 ? "round1" : "round2"]++;
+          results[i] = result;
+          continue;
+        }
+      }
       result = await findPassage(request.sentence, request.marker, source.index, source.text);
+      if (cacheKey && result.status === "found") {
+        await db.insert(passageCacheTable).values({ key: cacheKey, sentenceIds: result.sentenceIds, round: result.round }).onConflictDoNothing().catch(() => {});
+      }
       done.set(key, result);
       summary.tried++;
       summary.idsReturned += result.idsReturned;

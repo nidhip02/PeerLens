@@ -133,7 +133,7 @@ router.post("/admin/drafts/:id/recheck", async (req, res) => {
   const mine = and(eq(draftsTable.id, params.data.id), eq(draftsTable.userId, userId));
   const [draft] = await db
     .update(draftsTable)
-    .set({ status: "checking", errorMessage: null, checkAttempts: 0 })
+    .set({ status: "checking", errorMessage: null, checkFailures: 0, checkResumes: 0 })
     .where(and(mine, isNotNull(draftsTable.storageKey), gt(draftsTable.deleteAfter, new Date())))
     .returning(draftColumns);
   if (!draft) {
@@ -142,6 +142,8 @@ router.post("/admin/drafts/:id/recheck", async (req, res) => {
     else res.status(404).json({ error: "Not found" });
     return;
   }
+  // A new check starts from the beginning, not from what an earlier one saved.
+  await db.update(draftExtractionsTable).set({ stepsDone: null }).where(eq(draftExtractionsTable.draftId, draft.id));
   enqueueDraftCheck(draft.id);
   res.json(GetDraftResponse.parse(draft));
 });

@@ -29,7 +29,14 @@ export const draftsTable = pgTable(
     fileDeletedAt: timestamp("file_deleted_at", { withTimezone: true }),
     // How many times the background check has started on this draft. Stops a
     // draft that crashes the server from being retried forever.
+    // No longer used: replaced by check_failures and check_resumes below.
     checkAttempts: integer("check_attempts").notNull().default(0),
+    // Real failures of the background check (an error was thrown). A draft is
+    // given up on after 3. Resuming after a restart is not a failure.
+    checkFailures: integer("check_failures").notNull().default(0),
+    // How often the check was picked up again after a server restart. Only a
+    // safety stop for a draft that crashes the server every time.
+    checkResumes: integer("check_resumes").notNull().default(0),
     // Sentence + reference pairs found in the body. Can be more than the
     // number of citation rows, which is capped. Null until the check has run.
     citationsFound: integer("citations_found"),
@@ -77,6 +84,9 @@ export const draftExtractionsTable = pgTable("draft_extractions", {
   leftOut: jsonb("left_out").notNull(),
   // List of parsed reference entries.
   references: jsonb("references").notNull(),
+  // "sources" once steps 1 to 5 (reading, references, existence, trust signals,
+  // full texts) are finished and saved here, so a restart can skip them.
+  stepsDone: text("steps_done"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

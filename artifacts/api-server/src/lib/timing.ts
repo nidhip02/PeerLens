@@ -22,6 +22,12 @@ export function countRequest(name: string) {
   if (current) current.requests[name] = (current.requests[name] ?? 0) + 1;
 }
 
+// Adds `amount` to a counter (for example tokens used).
+export function addRequests(name: string, amount: number) {
+  const current = storage.getStore();
+  if (current && amount > 0) current.requests[name] = (current.requests[name] ?? 0) + amount;
+}
+
 // Runs one step and records how long it took.
 export async function timed<T>(timings: CheckTimings, step: string, task: () => Promise<T>): Promise<T> {
   const start = Date.now();

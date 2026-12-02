@@ -6,6 +6,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db, eventsTable } from "@workspace/db";
+import { addRequests, countRequest } from "./timing";
 
 export class LlmNotConfiguredError extends Error {}
 export class LlmRequestError extends Error {
@@ -88,12 +89,65 @@ export async function askForJson(system: string, user: string): Promise<string> 
   return askProvider(config, system, user);
 }
 
+// The passage step can use its own model (LLM_MODEL_PASSAGE), so that it has
+// its own rate limit instead of sharing judge 1's. Same provider and key.
+export async function askForPassage(system: string, user: string): Promise<string> {
+  const config = settings();
+  if (!config) throw new LlmNotConfiguredError();
+  const model = process.env.LLM_MODEL_PASSAGE?.trim();
+  return askProvider(model ? { ...config, model } : config, system, user);
+}
+
+// What the service said about its limits in its last answer, per model. The
+// limits belong to each model separately, so each model has its own entry.
+// Only numbers are kept.
+const limits = new Map<string, { remainingTokens: number; resetAt: number }>();
+
+// "7.66s", "577ms", "1m26.4s" -> milliseconds.
+function parseDuration(text: string | null): number | null {
+  if (!text) return null;
+  const match = /^(?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?(?:([\d.]+)ms)?$/.exec(text.trim());
+  if (!match) return null;
+  const [, h, m, sec, ms] = match;
+  const total = Number(h ?? 0) * 3_600_000 + Number(m ?? 0) * 60_000 + Number(sec ?? 0) * 1000 + Number(ms ?? 0);
+  return Number.isFinite(total) ? total : null;
+}
+
+function rememberLimits(key: string, headers: Headers) {
+  const remaining = Number(headers.get("x-ratelimit-remaining-tokens"));
+  const reset = parseDuration(headers.get("x-ratelimit-reset-tokens"));
+  if (headers.get("x-ratelimit-remaining-tokens") !== null && Number.isFinite(remaining)) {
+    limits.set(key, { remainingTokens: remaining, resetAt: Date.now() + (reset ?? 60_000) });
+  }
+}
+
+// Waits only as long as needed: when the last answer said too few tokens are
+// left for this question, wait until the allowance is refilled.
+async function waitForAllowance(key: string, estimatedTokens: number) {
+  const state = limits.get(key);
+  if (!state) return;
+  const wait = state.resetAt - Date.now();
+  if (wait <= 0) {
+    limits.delete(key);
+    return;
+  }
+  if (state.remainingTokens < estimatedTokens) {
+    countRequest("ai_waits_for_limit");
+    await sleep(Math.min(wait + 100, 65_000));
+    limits.delete(key);
+  }
+}
+
 // Sends one question to a model and returns its answer as text.
 // Temperature 0: the same input should give the same answer.
 export async function askProvider(config: LlmProvider, system: string, user: string, timeoutMs = 60_000): Promise<string> {
   const key = config.baseUrl + " " + config.model;
+  // Rough size of the question in tokens, plus room for the answer.
+  const estimatedTokens = Math.ceil((system.length + user.length) / 3.5) + 600;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
+    await waitForAllowance(key, estimatedTokens);
+    countRequest("ai_calls");
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
         method: "POST",
@@ -116,9 +170,12 @@ export async function askProvider(config: LlmProvider, system: string, user: str
       continue;
     }
 
+    rememberLimits(key, response.headers);
     if (response.ok) {
       const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
       countUsage(config.model, data.usage?.prompt_tokens, data.usage?.completion_tokens);
+      if (typeof data.usage?.prompt_tokens === "number") addRequests("ai_tokens_in", data.usage.prompt_tokens);
+      if (typeof data.usage?.completion_tokens === "number") addRequests("ai_tokens_out", data.usage.completion_tokens);
       const content = data.choices?.[0]?.message?.content;
       return typeof content === "string" ? content : "";
     }
@@ -135,8 +192,10 @@ export async function askProvider(config: LlmProvider, system: string, user: str
     }
     // Too many requests, or the service is busy: wait, then try again.
     if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+      if (response.status === 429) countRequest("ai_429");
       const wait = Number(response.headers.get("retry-after"));
-      await sleep(Math.min(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000 * (attempt + 1), 30_000));
+      await sleep(Math.min(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000 * (attempt + 1), 65_000));
+      limits.delete(key);
       continue;
     }
     throw new LlmRequestError(response.status);

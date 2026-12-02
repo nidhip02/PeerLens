@@ -7,3 +7,4 @@
 - [Judge panel findings](judge-panel-findings.md) — first real runs: truncated citing sentence caused a false Exact passage; background citations over-flagged even after prompt tightening (same-family judges form the majority).
 - [Evaluation findings](evaluation-findings.md) — wrong examples mostly end as Couldn't check at the passage step; title searches stall when OpenAlex is down; drizzle subquery pitfall.
 - [Source text bases](source-text-bases.md) — abstract-only and user-uploaded cited papers: why only number or setting clashes on an abstract give Citation not supported; uploads never go in shared tables.
+- [Pool error crash and resume design](pool-and-resume.md) — idle pg connection close killed the server (no pool error handler); resume does not count as failure; judge answers not cached in shared tables.

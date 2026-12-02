@@ -1,6 +1,6 @@
 import type { SourceParagraph } from "@workspace/db";
 import { z } from "zod";
-import { askForJson } from "../llm";
+import { askForPassage } from "../llm";
 import { retrieve, type Chunk, type SourceIndex } from "./retrieve";
 
 // Step 6 of the check: find the passage in a source that the citing sentence
@@ -25,7 +25,9 @@ const ROUND_1_CHUNKS = 3;
 const ROUND_2_CHUNKS_PER_QUESTION = 2;
 const ROUND_2_CHUNKS = 4;
 const MAX_SENTENCES = 3;
-const MAX_SENTENCE_CHARS_SENT = 350;
+const MAX_SENTENCE_CHARS_SENT = 600;
+// Each piece shown to the model is cut to about this many characters.
+const MAX_CHUNK_CHARS_SENT = 1200;
 
 export type PassageResult =
   | { status: "found"; round: 1 | 2; sentenceIds: string[]; passage: string; location: string; idsReturned: number; idsRejected: number }
@@ -77,13 +79,16 @@ async function choose(sentence: string, marker: string | null, chunks: Chunk[]):
   const shown = new Map<string, Shown>();
   const lines: string[] = [];
   for (const chunk of [...chunks].sort((a, b) => a.order - b.order)) {
+    let used = 0;
     for (const s of chunk.sentences) {
+      if (used > 0 && used + Math.min(s.text.length, MAX_SENTENCE_CHARS_SENT) > MAX_CHUNK_CHARS_SENT) break;
+      used += Math.min(s.text.length, MAX_SENTENCE_CHARS_SENT);
       const id = idOf(chunk.paragraph, s.n);
       shown.set(id, { paragraph: chunk.paragraph, n: s.n, page: chunk.page, text: s.text });
       lines.push(`${id}: ${s.text.length > MAX_SENTENCE_CHARS_SENT ? s.text.slice(0, MAX_SENTENCE_CHARS_SENT) + " …" : s.text}`);
     }
   }
-  const reply = ChooseReply.parse(parseJsonReply(await askForJson(CHOOSE_SYSTEM, `${describe(sentence, marker)}\nSOURCE SENTENCES:\n${lines.join("\n")}`)));
+  const reply = ChooseReply.parse(parseJsonReply(await askForPassage(CHOOSE_SYSTEM, `${describe(sentence, marker)}\nSOURCE SENTENCES:\n${lines.join("\n")}`)));
 
   const chosen = new Map<string, Shown>();
   let rejected = 0;
@@ -143,7 +148,7 @@ export async function findPassage(sentence: string, marker: string | null, index
     if (found) return found;
 
     // Round 2: search with questions instead of the sentence itself.
-    const reply = QuestionsReply.parse(parseJsonReply(await askForJson(QUESTIONS_SYSTEM, describe(sentence, marker))));
+    const reply = QuestionsReply.parse(parseJsonReply(await askForPassage(QUESTIONS_SYSTEM, describe(sentence, marker))));
     const questions = reply.questions.map((q) => q.trim().slice(0, 200)).filter(Boolean).slice(0, 3);
     const seen = new Set(first.map((c) => c.order));
     const merged: Chunk[] = [];
@@ -159,4 +164,20 @@ export async function findPassage(sentence: string, marker: string | null, index
   } catch {
     return { status: "error", idsReturned, idsRejected };
   }
+}
+
+// Rebuilds a passage from sentence numbers saved earlier. The passage is cut
+// from the stored source text again and goes through the same word-for-word
+// check, so a saved answer can never show text that is not in the source.
+export function passageFromIds(ids: string[], index: SourceIndex, source: string): { passage: string; location: string; sentenceIds: string[] } | null {
+  const sentences = new Map<string, Shown>();
+  for (const chunk of index.chunks) for (const s of chunk.sentences) sentences.set(idOf(chunk.paragraph, s.n), { paragraph: chunk.paragraph, n: s.n, page: chunk.page, text: s.text });
+  const chosen: Shown[] = [];
+  for (const id of ids) {
+    const found = sentences.get(id);
+    if (!found) return null;
+    chosen.push(found);
+  }
+  chosen.sort((a, b) => a.paragraph - b.paragraph || a.n - b.n);
+  return buildPassage(chosen, source);
 }
