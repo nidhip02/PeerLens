@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL } from "../contact";
+import { countRequest } from "../timing";
 
 // Polite requests to the open catalogues: our contact email on every request,
 // a pause between requests to the same catalogue, and a few retries.
@@ -106,8 +107,9 @@ export async function politeGet(catalogue: Catalogue, url: string, jsonBody?: un
   for (let attempt = 1; ; attempt++) {
     let wait = 1500 * 2 ** (attempt - 1);
     try {
-      const response = await inTurn(catalogue, PAUSE_MS[catalogue], () =>
-        fetch(url, {
+      const response = await inTurn(catalogue, PAUSE_MS[catalogue], () => {
+        countRequest(catalogue);
+        return fetch(url, {
           method: jsonBody === undefined ? "GET" : "POST",
           body: jsonBody === undefined ? undefined : JSON.stringify(jsonBody),
           headers: {
@@ -117,8 +119,8 @@ export async function politeGet(catalogue: Catalogue, url: string, jsonBody?: un
             ...(jsonBody === undefined ? {} : { "Content-Type": "application/json" }),
           },
           signal: AbortSignal.timeout(TIMEOUT_MS),
-        }),
-      );
+        });
+      });
       if (response.status !== 429 && response.status < 500) return { status: response.status, body: await response.text() };
 
       const retryAfter = Number(response.headers.get("retry-after"));
@@ -172,6 +174,7 @@ export async function downloadPdf(url: string, timeoutMs: number, maxBytes: numb
   const site = address.hostname.toLowerCase().split(".").slice(-2).join(".");
   return inTurn("download:" + site, site === "arxiv.org" ? 3000 : 500, async () => {
     try {
+      countRequest("pdf_downloads");
       const response = await fetch(address, {
         headers: { "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})`, Accept: "application/pdf,*/*;q=0.5" },
         signal: AbortSignal.timeout(timeoutMs),
@@ -264,6 +267,7 @@ async function robotsAllow(address: URL): Promise<boolean> {
   if (!entry || Date.now() - entry.at > ROBOTS_TTL_MS) {
     let rules: string[] = [];
     try {
+      countRequest("landing_pages");
       const response = await fetch(origin + "/robots.txt", {
         headers: { "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})` },
         signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
@@ -297,13 +301,14 @@ export async function fetchPage(url: string): Promise<Page | null> {
       const current: URL = address;
       if (!(await robotsAllow(current))) return null;
       const site: string = current.hostname.toLowerCase().split(".").slice(-2).join(".");
-      const response: Response = await inTurn("page:" + site, 1000, () =>
-        fetch(current, {
+      const response: Response = await inTurn("page:" + site, 1000, () => {
+        countRequest("landing_pages");
+        return fetch(current, {
           redirect: "manual",
           headers: { "User-Agent": `PeerLens/1.0 (mailto:${CONTACT_EMAIL})`, Accept: "text/html,application/xhtml+xml" },
           signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-        }),
-      );
+        });
+      });
       if (response.status >= 300 && response.status < 400) {
         const next: string | null = response.headers.get("location");
         const resolved: URL | null = next ? publicAddress(new URL(next, current).toString()) : null;

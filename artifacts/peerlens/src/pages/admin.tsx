@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { AuthSkeleton } from "@/components/login-prompt";
 import { ExtractionViewer } from "@/components/extraction-viewer";
 import { EvaluationTab } from "@/components/evaluation/evaluation-tab";
+import { TimingsViewer } from "@/components/timings-viewer";
 import { MetricsTab } from "@/components/metrics/metrics-tab";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
@@ -77,6 +78,7 @@ function AdminTabs() {
           <>
             <CleanupTool />
             <ExtractionViewer />
+            <TimingsViewer />
           </>
         ) : tab === "metrics" ? (
           <MetricsTab />

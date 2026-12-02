@@ -1,6 +1,6 @@
 import { GetAdminStatusResponse, GetDraftExtractionParams, GetDraftExtractionResponse, GetDraftResponse, GetSourceTextQueryParams, GetSourceTextResponse, RecheckDraftParams } from "@workspace/api-zod";
 import { db, draftExtractionsTable, draftsTable, sourceTextsTable } from "@workspace/db";
-import { and, eq, gt, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { isAdmin } from "../lib/admin";
 import { enqueueDraftCheck } from "../lib/checkJob";
@@ -41,6 +41,21 @@ function adminUserId(req: Request, res: Response): string | null {
   }
   return req.user.id;
 }
+
+// How long the last 10 checks of the admin's own drafts took, step by step.
+// Numbers only: no draft text, titles or DOIs are stored in them.
+router.get("/admin/check-timings", async (req, res) => {
+  const userId = adminUserId(req, res);
+  if (!userId) return;
+  res.set("Cache-Control", "no-store");
+  const rows = await db
+    .select({ id: draftsTable.id, createdAt: draftsTable.createdAt, status: draftsTable.status, checkTimings: draftsTable.checkTimings })
+    .from(draftsTable)
+    .where(and(eq(draftsTable.userId, userId), isNotNull(draftsTable.checkTimings)))
+    .orderBy(desc(draftsTable.id))
+    .limit(10);
+  res.json(rows);
+});
 
 // Shows what was read out of a draft, for checking the extraction.
 // Drafts are confidential, so an admin can only look at drafts they uploaded

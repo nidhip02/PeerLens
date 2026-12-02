@@ -35,6 +35,9 @@ export const draftsTable = pgTable(
     citationsFound: integer("citations_found"),
     // Citations seen in the text that could not be linked to a reference.
     citationMarkersMissed: integer("citation_markers_missed"),
+    // How long each step of the last check took (milliseconds), counts, and how
+    // many outside requests each catalogue got. Numbers only, never text.
+    checkTimings: jsonb("check_timings").$type<{ stepsMs: Record<string, number>; counts: Record<string, number>; requests: Record<string, number> }>(),
   },
   (table) => [
     index("drafts_user_id_idx").on(table.userId),

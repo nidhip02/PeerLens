@@ -5,6 +5,7 @@ import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { logger } from "./logger";
+import { newTimings, timed, withTimings } from "./timing";
 import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
 import { findPassages, NO_PASSAGE_EXPLANATION, PASSAGE_ERROR_EXPLANATION } from "./passages";
 import { checkReferencesExist } from "./sources/existence";
@@ -66,6 +67,12 @@ async function work() {
 }
 
 async function checkDraft(draftId: number) {
+  const timings = newTimings();
+  const started = Date.now();
+  await withTimings(timings, () => runCheck(draftId, timings, started));
+}
+
+async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>, started: number) {
   // Count this attempt first, so a draft that crashes the whole server is
   // given up on after a few tries instead of being retried on every restart.
   const [draft] = await db
@@ -83,7 +90,7 @@ async function checkDraft(draftId: number) {
   // Step 1: read the text, find the main body and the reference list.
   let text;
   try {
-    text = await extractDraftText(new Uint8Array(file));
+    text = await timed(timings, "pdf_extraction", () => extractDraftText(new Uint8Array(file)));
   } catch (error) {
     if (error instanceof PdfTooLongError) throw new FriendlyError(CHECK_ERRORS.tooLong);
     if (error instanceof PdfUnreadableError) throw new FriendlyError(CHECK_ERRORS.unreadable);
@@ -94,12 +101,12 @@ async function checkDraft(draftId: number) {
 
   // Entries the AI model cannot parse come back as raw text; this call does
   // not throw for a bad entry.
-  const references = await parseReferences(text.references);
+  const references = await timed(timings, "reference_parsing", () => parseReferences(text.references));
 
   // Step 3: does each reference exist? Asks the open catalogues, politely
   // and therefore slowly. A reference that cannot be looked up is left
   // without a status; it never fails the draft.
-  const existence = await checkReferencesExist(references);
+  const existence = await timed(timings, "existence_lookups", () => checkReferencesExist(references));
   logger.info(
     `draft id ${draftId}: ${existence.found} references found, ${existence.notFound} not found, ${existence.ambiguous} ambiguous, ` +
       `${existence.failed} not looked up, ${existence.fromCache} from saved lookups`,
@@ -107,7 +114,7 @@ async function checkDraft(draftId: number) {
 
   // Step 4: trust signals of the found sources (retraction notices, kind of
   // publication, publisher, citation count). Evidence only, no score.
-  const trust = await recordTrustSignals(references, existence.foundKeys);
+  const trust = await timed(timings, "trust_signals", () => recordTrustSignals(references, existence.foundKeys));
   logger.info(
     `draft id ${draftId}: trust signals for ${trust.recorded} sources, ${trust.retracted} retracted, ${trust.hasNotice} with a correction or concern, ` +
       `${trust.notChecked} not checked, ${trust.fromCache} from saved lookups`,
@@ -122,7 +129,8 @@ async function checkDraft(draftId: number) {
   // Step 5: the full text of the cited sources that are legally open access.
   // Downloading takes a while (a pause between files, up to 30 seconds each).
   // A source that cannot be fetched never fails the draft.
-  const fullText = await fetchSourceTexts(references, existence.foundKeys, new Set(kept.map((pair) => pair.referenceIndex)));
+  const citedIndexes = new Set(kept.map((pair) => pair.referenceIndex));
+  const fullText = await timed(timings, "full_text_fetching", () => fetchSourceTexts(references, existence.foundKeys, citedIndexes));
   logger.info(
     `draft id ${draftId}: full text stored for ${fullText.stored} cited sources, ${fullText.noOpenVersion} not openly available, ` +
       `${fullText.failed} could not be fetched, ${fullText.fromCache} from saved lookups`,
@@ -131,11 +139,13 @@ async function checkDraft(draftId: number) {
   // Step 6: for every citation whose source text is stored, the passage in
   // the source that the citing sentence relies on. The AI model only chooses
   // sentence numbers; the passage is built from the stored sentences.
-  const passages = await findPassages(
-    kept.map((pair) => {
-      const fullTextOf = references[pair.referenceIndex - 1].fullText;
-      return { sentence: pair.sentence, marker: pair.marker, sourceKey: fullTextOf?.status === "stored" ? fullTextOf.sourceKey : null };
-    }),
+  const passages = await timed(timings, "passage_search", () =>
+    findPassages(
+      kept.map((pair) => {
+        const fullTextOf = references[pair.referenceIndex - 1].fullText;
+        return { sentence: pair.sentence, marker: pair.marker, sourceKey: fullTextOf?.status === "stored" ? fullTextOf.sourceKey : null };
+      }),
+    ),
   );
   if (passages.summary.tried > 0) {
     const s = passages.summary;
@@ -148,14 +158,16 @@ async function checkDraft(draftId: number) {
   // Step 7: three AI judges compare each citing sentence with its passage.
   // They only vote; the label is decided by fixed rules below.
   const rules = judgeRules();
-  const judged = await judgeCitations(
-    kept.map((pair, i) => {
-      const reference = references[pair.referenceIndex - 1];
-      const passage = passages.results[i];
-      // A retracted source decides the label by itself: no need to ask.
-      const ask = passage?.status === "found" && reference.trust?.retractionStatus !== "retracted";
-      return { sentence: pair.sentence, marker: pair.marker, passage: ask ? passage.passage : null };
-    }),
+  const judged = await timed(timings, "judges", () =>
+    judgeCitations(
+      kept.map((pair, i) => {
+        const reference = references[pair.referenceIndex - 1];
+        const passage = passages.results[i];
+        // A retracted source decides the label by itself: no need to ask.
+        const ask = passage?.status === "found" && reference.trust?.retractionStatus !== "retracted";
+        return { sentence: pair.sentence, marker: pair.marker, passage: ask ? passage.passage : null };
+      }),
+    ),
   );
   if (judged.summary.judged > 0) {
     const s = judged.summary;
@@ -164,6 +176,21 @@ async function checkDraft(draftId: number) {
         `${s.votesWithoutAnswer} votes counted as unclear for lack of a usable answer`,
     );
   }
+
+  // Numbers only: how long each step took and how many outside requests were made.
+  timings.stepsMs.total = Date.now() - started;
+  timings.counts = {
+    references: references.length,
+    cited_sources: new Set(kept.filter((p) => references[p.referenceIndex - 1].existenceStatus === "found").map((p) => p.referenceIndex)).size,
+    citations: kept.length,
+    existence_from_cache: existence.fromCache,
+    existence_new: Math.max(0, references.length - existence.fromCache),
+    trust_from_cache: trust.fromCache,
+    trust_new: Math.max(0, trust.recorded - trust.fromCache),
+    full_text_from_cache: fullText.fromCache,
+    full_text_new: Math.max(0, fullText.stored + fullText.noOpenVersion + fullText.failed - fullText.fromCache),
+  };
+  const checkTimings = timings;
 
   // Save the text only if the draft still exists and is still inside its
   // 24 hours. The row is locked so the cleanup cannot slip in between.
@@ -259,7 +286,7 @@ async function checkDraft(draftId: number) {
 
     await tx
       .update(draftsTable)
-      .set({ status: "done", errorMessage: null, citationsFound: search.pairs.length, citationMarkersMissed: search.markersMissed })
+      .set({ status: "done", errorMessage: null, citationsFound: search.pairs.length, citationMarkersMissed: search.markersMissed, checkTimings })
       .where(eq(draftsTable.id, draftId));
     return true;
   });
