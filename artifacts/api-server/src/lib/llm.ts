@@ -7,6 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db, eventsTable } from "@workspace/db";
 import { addRequests, countRequest, maxRequests } from "./timing";
+import { throwIfPaused } from "./pause";
 import { LlmLimitError, noteAllowed, noteDailyLimitReached, noteHeaders, noteUsage, readDailyLimit } from "./llmLimits";
 
 export { LlmLimitError };
@@ -193,6 +194,7 @@ export async function askProvider(config: LlmProvider, system: string, user: str
   let retriedCutOff = false;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
+    await throwIfPaused(); // the admin's kill switch: no AI call while paused
     await waitForAllowance(key, estimatedTokens);
     countRequest("ai_calls");
     try {

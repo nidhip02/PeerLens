@@ -47,6 +47,10 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+export interface PauseState {
+  paused: boolean;
+}
+
 export interface LlmModelUsage {
   model: string;
   requestsToday: number;
@@ -112,6 +116,8 @@ export interface Draft {
      * @nullable
      */
   citationMarkersMissed: number | null;
+  /** True while an admin has paused all checking and this draft is waiting for it to resume. */
+  checksPaused: boolean;
   /**
      * When the check will next try to start, while it waits for an AI model's daily allowance. An estimate, not a promise.
      * @nullable

@@ -58,13 +58,18 @@ export default function DraftDetail() {
         {d.status === "failed" && d.errorMessage && (
           <p className="max-w-prose border-l-2 border-destructive pl-4 text-sm text-destructive" data-testid="text-error-message">{d.errorMessage}</p>
         )}
-        {d.status === "checking" && d.waitingForLimit && (
+        {d.status === "checking" && d.checksPaused && (
+          <p className="max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed" role="status" data-testid="text-paused-message">
+            Checking is paused for now. Your draft is saved and will be checked when checking resumes.
+          </p>
+        )}
+        {d.status === "checking" && !d.checksPaused && d.waitingForLimit && (
           <p className="max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed" role="status" data-testid="text-limit-message">
             PeerLens has reached today's checking limit. Your draft is saved and will be checked when the limit resets.
             {d.waitingUntil && ` We'll try again at about ${new Date(d.waitingUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; that is an estimate, and it may take longer.`}
           </p>
         )}
-        {d.status === "checking" && !d.waitingForLimit && (
+        {d.status === "checking" && !d.checksPaused && !d.waitingForLimit && (
           <p className="max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed" role="status" data-testid="text-checking-message">
             We're checking your citations. This can take a few minutes. You can leave this page.
           </p>

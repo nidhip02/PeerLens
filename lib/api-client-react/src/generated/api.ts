@@ -55,6 +55,7 @@ import type {
   Metrics,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
+  PauseState,
   SourceText
 } from './api.schemas';
 
@@ -1620,6 +1621,195 @@ export function useGetAdminStatus<TData = Awaited<ReturnType<typeof getAdminStat
 
 
 
+
+export const getGetPauseStateUrl = () => {
+
+
+
+
+  return `/api/admin/pause`
+}
+
+/**
+ * @summary Whether all checking is paused (admins only)
+ */
+export const getPauseState = async ( options?: Parameters<typeof customFetch>[1]): Promise<PauseState> => {
+
+  return customFetch<PauseState>(getGetPauseStateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPauseStateQueryKey = () => {
+    return [
+    `/api/admin/pause`
+    ] as const;
+    }
+
+
+export const getGetPauseStateQueryOptions = <TData = Awaited<ReturnType<typeof getPauseState>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPauseStateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPauseState>>> = ({ signal }) => getPauseState({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPauseStateQueryResult = NonNullable<Awaited<ReturnType<typeof getPauseState>>>
+export type GetPauseStateQueryError = ErrorType<unknown>
+
+
+export function useGetPauseState<TData = Awaited<ReturnType<typeof getPauseState>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPauseState>>,
+          TError,
+          Awaited<ReturnType<typeof getPauseState>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPauseState<TData = Awaited<ReturnType<typeof getPauseState>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPauseState>>,
+          TError,
+          Awaited<ReturnType<typeof getPauseState>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPauseState<TData = Awaited<ReturnType<typeof getPauseState>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Whether all checking is paused (admins only)
+ */
+
+export function useGetPauseState<TData = Awaited<ReturnType<typeof getPauseState>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPauseState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPauseStateQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetPauseStateUrl = () => {
+
+
+
+
+  return `/api/admin/pause`
+}
+
+/**
+ * @summary Pause or resume all checking and all AI calls (admins only)
+ */
+export const setPauseState = async (pauseState: PauseState, options?: Parameters<typeof customFetch>[1]): Promise<PauseState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PauseState>(getSetPauseStateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pauseState)
+  }
+);}
+
+
+
+
+
+export const getSetPauseStateMutationKey = () => ['setPauseState'] as const;
+
+export const getSetPauseStateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPauseState>>, TError,SetPauseStateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPauseState>>, TError,SetPauseStateMutationVariables, TContext> => {
+
+const mutationKey = getSetPauseStateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPauseState>>, SetPauseStateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setPauseState(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPauseStateMutationResult = NonNullable<Awaited<ReturnType<typeof setPauseState>>>
+    export type SetPauseStateMutationBody = BodyType<PauseState>
+    export type SetPauseStateMutationError = ErrorType<unknown>
+    export type SetPauseStateMutationVariables = {data: BodyType<PauseState>}
+
+    /**
+ * @summary Pause or resume all checking and all AI calls (admins only)
+ */
+export const useSetPauseState = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPauseState>>, TError,SetPauseStateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setPauseState>>,
+        TError,
+        SetPauseStateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetPauseStateMutationOptions(options), queryClient);
+    }
 
 export const getGetLlmUsageUrl = () => {
 

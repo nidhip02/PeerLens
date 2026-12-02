@@ -122,6 +122,7 @@ export const ListDraftsResponseItem = zod.object({
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
   "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "checksPaused": zod.boolean().describe('True while an admin has paused all checking and this draft is waiting for it to resume.'),
   "waitingUntil": zod.coerce.date().nullable().describe('When the check will next try to start, while it waits for an AI model\'s daily allowance. An estimate, not a promise.'),
   "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
@@ -150,6 +151,7 @@ export const CreateDraftResponse = zod.object({
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
   "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "checksPaused": zod.boolean().describe('True while an admin has paused all checking and this draft is waiting for it to resume.'),
   "waitingUntil": zod.coerce.date().nullable().describe('When the check will next try to start, while it waits for an AI model\'s daily allowance. An estimate, not a promise.'),
   "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
@@ -194,6 +196,7 @@ export const GetDraftResponse = zod.object({
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
   "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "checksPaused": zod.boolean().describe('True while an admin has paused all checking and this draft is waiting for it to resume.'),
   "waitingUntil": zod.coerce.date().nullable().describe('When the check will next try to start, while it waits for an AI model\'s daily allowance. An estimate, not a promise.'),
   "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
@@ -299,6 +302,26 @@ export const DeleteAccountResponse = zod.void()
  */
 export const GetAdminStatusResponse = zod.object({
   "isAdmin": zod.boolean()
+})
+
+
+/**
+ * @summary Whether all checking is paused (admins only)
+ */
+export const GetPauseStateResponse = zod.object({
+  "paused": zod.boolean()
+})
+
+
+/**
+ * @summary Pause or resume all checking and all AI calls (admins only)
+ */
+export const SetPauseStateBody = zod.object({
+  "paused": zod.boolean()
+})
+
+export const SetPauseStateResponse = zod.object({
+  "paused": zod.boolean()
 })
 
 
@@ -446,6 +469,7 @@ export const RecheckDraftResponse = zod.object({
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
   "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "checksPaused": zod.boolean().describe('True while an admin has paused all checking and this draft is waiting for it to resume.'),
   "waitingUntil": zod.coerce.date().nullable().describe('When the check will next try to start, while it waits for an AI model\'s daily allowance. An estimate, not a promise.'),
   "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })

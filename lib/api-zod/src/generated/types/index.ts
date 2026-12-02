@@ -83,6 +83,7 @@ export * from './parsedReference';
 export * from './parsedReferenceExistenceStatus';
 export * from './parsedReferenceKind';
 export * from './parsedReferenceParseStatus';
+export * from './pauseState';
 export * from './retractionNotice';
 export * from './retractionNoticeCatalogue';
 export * from './retractionStatus';

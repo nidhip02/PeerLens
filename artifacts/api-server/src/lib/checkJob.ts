@@ -6,6 +6,7 @@ import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
 import { LlmLimitError, llmConfigured, modelsInUse, setTokensNeeded } from "./llm";
 import { holdForLimits } from "./llmLimits";
+import { ChecksPausedError, checksPaused, throwIfPaused } from "./pause";
 import { logger } from "./logger";
 import { newTimings, timed, withTimings } from "./timing";
 import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
@@ -50,8 +51,10 @@ export function enqueueDraftCheck(draftId: number) {
 const waiting = new Map<number, NodeJS.Timeout>();
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-async function holdDraft(draftId: number, until: Date) {
-  logger.info(`draft id ${draftId}: waiting for an AI model's daily allowance to reset`);
+const PAUSE_POLL_MS = 60_000;
+
+async function holdDraft(draftId: number, until: Date, why: "limit" | "paused" = "limit") {
+  logger.info(`draft id ${draftId}: ${why === "paused" ? "checking is paused" : "waiting for an AI model's daily allowance to reset"}`);
   await db.update(draftsTable).set({ waitingForLimitUntil: until }).where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking"))).catch(() => undefined);
   clearTimeout(waiting.get(draftId));
   waiting.set(
@@ -84,6 +87,11 @@ async function work() {
   try {
     for (let draftId = queue.shift(); draftId !== undefined; draftId = queue.shift()) {
       try {
+        // The admin's kill switch: nothing starts while checking is paused.
+        if (await checksPaused().catch(() => true)) {
+          await holdDraft(draftId, new Date(Date.now() + PAUSE_POLL_MS), "paused");
+          continue;
+        }
         // Do not start a check that would run out of allowance halfway.
         const needed = llmConfigured() ? await estimateTokensNeeded(draftId).catch(() => 0) : 0;
         setTokensNeeded(needed);
@@ -95,6 +103,11 @@ async function work() {
         await db.update(draftsTable).set({ waitingForLimitUntil: null }).where(eq(draftsTable.id, draftId)).catch(() => undefined);
         await checkDraft(draftId);
       } catch (error) {
+        if (error instanceof ChecksPausedError) {
+          // Stopped by the admin: what is finished is saved, and it carries on after "Resume". Not a failure.
+          await holdDraft(draftId, new Date(Date.now() + PAUSE_POLL_MS), "paused");
+          continue;
+        }
         if (error instanceof LlmLimitError) {
           // Ran out halfway: what is finished is saved, and the check carries on after the reset. Not a failure.
           await holdDraft(draftId, error.until);
@@ -175,11 +188,13 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
 
     // Entries the AI model cannot parse come back as raw text; this call does
     // not throw for a bad entry.
+    await throwIfPaused();
     references = await timed(timings, "reference_parsing", () => parseReferences(text.references));
 
     // Step 3: does each reference exist? Asks the open catalogues, politely
     // and therefore slowly. A reference that cannot be looked up is left
     // without a status; it never fails the draft.
+    await throwIfPaused();
     const existence = await timed(timings, "existence_lookups", () => checkReferencesExist(references));
     logger.info(
       `draft id ${draftId}: ${existence.found} references found, ${existence.notFound} not found, ${existence.ambiguous} ambiguous, ` +
@@ -187,6 +202,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
     );
 
     // Step 4: trust signals of the found sources. Evidence only, no score.
+    await throwIfPaused();
     const trust = await timed(timings, "trust_signals", () => recordTrustSignals(references, existence.foundKeys));
     logger.info(
       `draft id ${draftId}: trust signals for ${trust.recorded} sources, ${trust.retracted} retracted, ${trust.hasNotice} with a correction or concern, ` +
@@ -197,6 +213,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
     const early = findCitations(text.body, references);
     const earlyKept = early.pairs.slice(0, MAX_CITATIONS_PER_DRAFT);
     const citedIndexes = new Set(earlyKept.map((pair) => pair.referenceIndex));
+    await throwIfPaused();
     const fullText = await timed(timings, "full_text_fetching", () => fetchSourceTexts(references, existence.foundKeys, citedIndexes));
     logger.info(
       `draft id ${draftId}: full text stored for ${fullText.stored} cited sources, ${fullText.noOpenVersion} not openly available, ` +
@@ -251,6 +268,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
   const judgeSummary = { judged: 0, fullPanel: 0, votesWithoutAnswer: 0, disagreed: 0 };
   for (const [i, pair] of kept.entries()) {
     if (finished.has(i + 1)) continue;
+    await throwIfPaused();
     const reference = references[pair.referenceIndex - 1];
     const fullTextOf = reference.fullText;
 

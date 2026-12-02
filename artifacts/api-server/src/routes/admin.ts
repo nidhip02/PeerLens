@@ -7,6 +7,7 @@ import { enqueueDraftCheck } from "../lib/checkJob";
 import { draftColumns } from "../lib/draftColumns";
 import { runCleanup } from "../lib/cleanup";
 import { llmConfigured, modelsInUse } from "../lib/llm";
+import { checksPaused, setChecksPaused } from "../lib/pause";
 import { usageReport } from "../lib/llmLimits";
 
 const router: IRouter = Router();
@@ -120,6 +121,22 @@ router.get("/admin/source-text", async (req, res) => {
     return;
   }
   res.json(GetSourceTextResponse.parse(row));
+});
+
+// The kill switch: stops every draft check and every AI call until resumed.
+router.get("/admin/pause", async (req, res) => {
+  if (!adminUserId(req, res)) return;
+  res.set("Cache-Control", "no-store");
+  res.json({ paused: await checksPaused() });
+});
+router.post("/admin/pause", async (req, res) => {
+  if (!adminUserId(req, res)) return;
+  if (typeof req.body?.paused !== "boolean") {
+    res.status(400).json({ error: "paused must be true or false" });
+    return;
+  }
+  await setChecksPaused(req.body.paused);
+  res.json({ paused: req.body.paused });
 });
 
 // What each AI model has used today and what the service says is left.

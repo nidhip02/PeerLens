@@ -17,5 +17,6 @@ export const draftColumns = {
   citationMarkersMissed: draftsTable.citationMarkersMissed,
   // The check is held back until an AI model's allowance for the day resets.
   waitingUntil: sql<Date | null>`(case when ${draftsTable.status} = 'checking' then ${draftsTable.waitingForLimitUntil} else null end)`,
+  checksPaused: sql<boolean>`(${draftsTable.status} = 'checking' and coalesce((select value from app_settings where key = 'checks_paused'), '1') = '1')`,
   waitingForLimit: sql<boolean>`(${draftsTable.status} = 'checking' and ${draftsTable.waitingForLimitUntil} is not null)`,
 };
