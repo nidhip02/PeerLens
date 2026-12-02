@@ -21,11 +21,11 @@ import { retrieve, type Chunk, type SourceIndex } from "./retrieve";
 // Nothing here is logged. The search questions come from draft text and are
 // never stored.
 
-const ROUND_1_CHUNKS = 5;
-const ROUND_2_CHUNKS_PER_QUESTION = 3;
-const ROUND_2_CHUNKS = 6;
+const ROUND_1_CHUNKS = 3;
+const ROUND_2_CHUNKS_PER_QUESTION = 2;
+const ROUND_2_CHUNKS = 4;
 const MAX_SENTENCES = 3;
-const MAX_SENTENCE_CHARS_SENT = 700;
+const MAX_SENTENCE_CHARS_SENT = 350;
 
 export type PassageResult =
   | { status: "found"; round: 1 | 2; sentenceIds: string[]; passage: string; location: string; idsReturned: number; idsRejected: number }

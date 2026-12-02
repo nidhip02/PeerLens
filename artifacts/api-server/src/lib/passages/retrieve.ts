@@ -17,7 +17,7 @@ export interface Chunk {
   text: string;
 }
 
-const CHUNK_SENTENCES = 6;
+const CHUNK_SENTENCES = 4;
 const KEYWORD_CANDIDATES = 20;
 
 const STOPWORDS = new Set(
