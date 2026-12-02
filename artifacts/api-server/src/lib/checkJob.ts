@@ -4,7 +4,7 @@ import { downloadStoredFile } from "./draftFiles";
 import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract";
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
-import { LlmLimitError, llmConfigured, modelsInUse } from "./llm";
+import { LlmLimitError, llmConfigured, modelsInUse, setTokensNeeded } from "./llm";
 import { holdForLimits } from "./llmLimits";
 import { logger } from "./logger";
 import { newTimings, timed, withTimings } from "./timing";
@@ -63,6 +63,18 @@ async function holdDraft(draftId: number, until: Date) {
   );
 }
 
+// Rough tokens a draft still needs: about 2,000 per citation without a result,
+// plus 3,000 for reading the references if that is not saved yet.
+const TOKENS_PER_CITATION = 2_000;
+const TOKENS_FOR_PARSING = 3_000;
+const GUESSED_CITATIONS = 20; // before the citations are found
+async function estimateTokensNeeded(draftId: number): Promise<number> {
+  const [saved] = await db.select({ steps: draftExtractionsTable.stepsDone }).from(draftExtractionsTable).where(eq(draftExtractionsTable.draftId, draftId));
+  if (saved?.steps !== "sources") return TOKENS_FOR_PARSING + GUESSED_CITATIONS * TOKENS_PER_CITATION;
+  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(citationsTable).where(and(eq(citationsTable.draftId, draftId), sql`${citationsTable.label} is null`));
+  return count * TOKENS_PER_CITATION;
+}
+
 const MAX_FAILURES = 3;
 // Safety stop for a draft that crashes the whole server every time it is resumed.
 const MAX_RESUMES = 20;
@@ -73,7 +85,9 @@ async function work() {
     for (let draftId = queue.shift(); draftId !== undefined; draftId = queue.shift()) {
       try {
         // Do not start a check that would run out of allowance halfway.
-        const hold = llmConfigured() ? await holdForLimits(modelsInUse()).catch(() => null) : null;
+        const needed = llmConfigured() ? await estimateTokensNeeded(draftId).catch(() => 0) : 0;
+        setTokensNeeded(needed);
+        const hold = llmConfigured() ? await holdForLimits(modelsInUse(), needed).catch(() => null) : null;
         if (hold) {
           await holdDraft(draftId, hold.until);
           continue;

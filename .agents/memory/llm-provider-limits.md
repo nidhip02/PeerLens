@@ -23,3 +23,4 @@ The user's rule is that drafts are never used for training, so a free tier that 
 openai/gpt-oss-120b has about 200,000 tokens a day (rolling). A few full test runs use it up, after which every request answers 429 and shell scripts look "stuck" for many minutes (retries). Check with one request and read the error text. For tests, override the main model inline (`LLM_MODEL=qwen/qwen3.8-27b`).
 
 Groq on this key (checked Dec 2026): chat models are only gpt-oss-120b, gpt-oss-20b, qwen3.8-27b (8,000 tokens/min each), gpt-oss-safeguard-20b (2,000/min, rejects JSON mode) and allam-2-7b (6,000/min, weak). Daily limit appears only in 429 messages (120b: 200,000/day, rolling window); the app learns it from there.
+Groq's daily token allowance is a rolling 24 h, not a midnight reset; a refusal's "try again in" is for the size of that request only, so a bigger request gets a longer wait.

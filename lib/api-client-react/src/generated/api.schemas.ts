@@ -112,6 +112,11 @@ export interface Draft {
      * @nullable
      */
   citationMarkersMissed: number | null;
+  /**
+     * When the check will next try to start, while it waits for an AI model's daily allowance. An estimate, not a promise.
+     * @nullable
+     */
+  waitingUntil: string | null;
   /** True while the check is held back because an AI model's allowance for the day is used up. It carries on by itself after the reset. */
   waitingForLimit: boolean;
 }

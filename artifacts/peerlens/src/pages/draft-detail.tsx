@@ -61,6 +61,7 @@ export default function DraftDetail() {
         {d.status === "checking" && d.waitingForLimit && (
           <p className="max-w-prose border-l-2 border-primary bg-accent px-4 py-3 text-[15px] leading-relaxed" role="status" data-testid="text-limit-message">
             PeerLens has reached today's checking limit. Your draft is saved and will be checked when the limit resets.
+            {d.waitingUntil && ` We'll try again at about ${new Date(d.waitingUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; that is an estimate, and it may take longer.`}
           </p>
         )}
         {d.status === "checking" && !d.waitingForLimit && (

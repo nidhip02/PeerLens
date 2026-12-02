@@ -7,7 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db, eventsTable } from "@workspace/db";
 import { addRequests, countRequest, maxRequests } from "./timing";
-import { LlmLimitError, noteDailyLimitReached, noteHeaders, noteUsage, readDailyLimit } from "./llmLimits";
+import { LlmLimitError, noteAllowed, noteDailyLimitReached, noteHeaders, noteUsage, readDailyLimit } from "./llmLimits";
 
 export { LlmLimitError };
 
@@ -92,6 +92,13 @@ export async function askForJson(system: string, user: string): Promise<string> 
   if (!config) throw new LlmNotConfiguredError();
   const model = process.env.LLM_MODEL_PARSE?.trim();
   return askProvider(model ? { ...config, model } : config, system, user);
+}
+
+// What the draft being checked still needs, in tokens (set by the check job
+// before it starts); used to decide how long to wait after a daily refusal.
+let tokensNeeded = 0;
+export function setTokensNeeded(tokens: number) {
+  tokensNeeded = tokens;
 }
 
 // Every model the check can ask, for the admin page and the daily-limit check.
@@ -222,6 +229,7 @@ export async function askProvider(config: LlmProvider, system: string, user: str
       const tokensInNow = typeof data.usage?.prompt_tokens === "number" ? data.usage.prompt_tokens : 0;
       const tokensOutNow = typeof data.usage?.completion_tokens === "number" ? data.usage.completion_tokens : 0;
       void noteUsage(config.model, tokensInNow, tokensOutNow);
+      noteAllowed(config.model);
       addRequests("tokens_in:" + config.model, tokensInNow);
       addRequests("tokens_out:" + config.model, tokensOutNow);
       if (options.role === "judge") {
@@ -251,7 +259,9 @@ export async function askProvider(config: LlmProvider, system: string, user: str
       if (daily) {
         // Today's allowance is used up: waiting a few seconds will not help.
         countRequest("ai_daily_limit");
-        throw new LlmLimitError(config.model, await noteDailyLimitReached(config.model, daily.limit, daily.waitMs));
+        const retryAfter = Number(response.headers.get("retry-after"));
+        const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : null;
+        throw new LlmLimitError(config.model, await noteDailyLimitReached(config.model, daily, retryAfterMs, tokensNeeded));
       }
     }
 

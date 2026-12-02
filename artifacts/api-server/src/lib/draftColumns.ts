@@ -16,5 +16,6 @@ export const draftColumns = {
   citationsChecked: sql<number | null>`case when ${draftsTable.citationsFound} is null then null else least(${draftsTable.citationsFound}, ${sql.raw(String(MAX_CITATIONS_PER_DRAFT))}) end`,
   citationMarkersMissed: draftsTable.citationMarkersMissed,
   // The check is held back until an AI model's allowance for the day resets.
+  waitingUntil: sql<Date | null>`(case when ${draftsTable.status} = 'checking' then ${draftsTable.waitingForLimitUntil} else null end)`,
   waitingForLimit: sql<boolean>`(${draftsTable.status} = 'checking' and ${draftsTable.waitingForLimitUntil} is not null)`,
 };
