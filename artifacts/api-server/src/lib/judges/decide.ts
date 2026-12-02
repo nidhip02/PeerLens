@@ -7,8 +7,10 @@ import type { JudgeRules } from "./config";
 
 export const EXPLANATIONS = {
   retracted: "The source was retracted.",
-  notFound: "We couldn't find this reference in Crossref, OpenAlex or arXiv. Check that it's real and typed correctly.",
-  notFoundOther: "We couldn't find this reference in Crossref, OpenAlex or arXiv. Books, websites and software are often not listed there.",
+  // The DOI does not resolve at doi.org, or the arXiv id does not exist: positive evidence.
+  notFound: "The DOI or arXiv id in this reference does not exist. Check that it is typed correctly.",
+  // Not in the catalogues: that proves nothing, so it is only "Couldn't check".
+  notFoundOther: "We couldn't find this paper in the research catalogues we search. Check that the title, authors and year in your reference are correct.",
   ambiguous: "We found a similar work, but couldn't confirm it is the one this reference means.",
   notLookedUp: "We couldn't look this reference up (a catalogue didn't answer). Try again later.",
   noSourceText: "We don't have the text of this source, so we couldn't compare it with the sentence.",
@@ -28,6 +30,8 @@ export interface CitationFacts {
   retracted: boolean;
   existenceStatus: "found" | "not_found" | "ambiguous" | null;
   referenceKind: "paper" | "other" | null;
+  // The reference's DOI does not resolve, or its arXiv id does not exist.
+  idDoesNotExist?: boolean;
   // Why there is no verified passage, in the user's words (from steps 5 and
   // 6). Null when there is a passage.
   noPassageExplanation: string | null;
@@ -54,8 +58,9 @@ export function decideLabel(facts: CitationFacts, rules: JudgeRules): Decision {
 
   // 1. The source was retracted.
   if (facts.retracted) return done("citation_not_supported", "retracted", EXPLANATIONS.retracted);
-  // 2. A reference that looks like a paper and is in none of the catalogues.
-  if (facts.existenceStatus === "not_found" && facts.referenceKind === "paper") return done("citation_not_supported", "not_found", EXPLANATIONS.notFound);
+  // 2. A DOI that does not resolve or an arXiv id that does not exist. A reference
+  // that is merely missing from the catalogues is "Couldn't check" (rule 3).
+  if (facts.existenceStatus === "not_found" && facts.idDoesNotExist === true) return done("citation_not_supported", "not_found", EXPLANATIONS.notFound);
   // 3. No source text, or no verified passage.
   if (!facts.hasPassage) {
     const why =

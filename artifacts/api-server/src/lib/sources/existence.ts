@@ -264,12 +264,14 @@ export async function checkReferencesExist(references: ParsedReference[]): Promi
     let failed = false;
     let usedCacheOnly = true;
     let ambiguous: CatalogueRecord | null = null;
+    let idGone = false;
 
     const attempt = async (key: string, ask: () => Promise<Entry>): Promise<CatalogueRecord | null> => {
       if (!cached.has(key)) usedCacheOnly = false;
       try {
         const entry = await answer(key, ask);
         if (entry.status === "ambiguous") ambiguous ??= entry.record;
+        if (entry.status === "not_found" && (key.startsWith("doi:") || key.startsWith("arxiv:"))) idGone = true;
         return entry.status === "found" ? entry.record : null;
       } catch (error) {
         if (!(error instanceof LookupFailedError)) throw error;
@@ -330,6 +332,7 @@ export async function checkReferencesExist(references: ParsedReference[]): Promi
         return;
       } else {
         reference.existenceStatus = "not_found";
+        reference.idDoesNotExist = idGone;
         summary.notFound++;
       }
       if (usedCacheOnly) summary.fromCache++;

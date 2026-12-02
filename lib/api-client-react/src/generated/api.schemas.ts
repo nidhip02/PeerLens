@@ -47,6 +47,31 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+export interface LlmModelUsage {
+  model: string;
+  requestsToday: number;
+  tokensInToday: number;
+  tokensOutToday: number;
+  /**
+     * Learned from the service when the limit was first reached, or set with LLM_DAILY_TOKEN_LIMITS. Null while unknown.
+     * @nullable
+     */
+  dailyTokenLimit: number | null;
+  /** @nullable */
+  tokensLeftToday: number | null;
+  /** @nullable */
+  tokensPerMinuteLimit: number | null;
+  /** @nullable */
+  remainingTokensMinute: number | null;
+  /** @nullable */
+  remainingRequestsDay: number | null;
+  /**
+     * Set while the service refuses requests because today's allowance is used up.
+     * @nullable
+     */
+  blockedUntil: string | null;
+}
+
 export type DraftStatus = typeof DraftStatus[keyof typeof DraftStatus];
 
 
@@ -87,6 +112,8 @@ export interface Draft {
      * @nullable
      */
   citationMarkersMissed: number | null;
+  /** True while the check is held back because an AI model's allowance for the day is used up. It carries on by itself after the reset. */
+  waitingForLimit: boolean;
 }
 
 export interface CitedSourceUploadRequest {

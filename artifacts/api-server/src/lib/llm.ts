@@ -6,7 +6,10 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db, eventsTable } from "@workspace/db";
-import { addRequests, countRequest } from "./timing";
+import { addRequests, countRequest, maxRequests } from "./timing";
+import { LlmLimitError, noteDailyLimitReached, noteHeaders, noteUsage, readDailyLimit } from "./llmLimits";
+
+export { LlmLimitError };
 
 export class LlmNotConfiguredError extends Error {}
 export class LlmRequestError extends Error {
@@ -83,10 +86,20 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const noJsonMode = new Set<string>();
 
 // Sends one question to the main model and returns its answer as text.
+// Reading the reference list can use its own model (LLM_MODEL_PARSE).
 export async function askForJson(system: string, user: string): Promise<string> {
   const config = settings();
   if (!config) throw new LlmNotConfiguredError();
-  return askProvider(config, system, user);
+  const model = process.env.LLM_MODEL_PARSE?.trim();
+  return askProvider(model ? { ...config, model } : config, system, user);
+}
+
+// Every model the check can ask, for the admin page and the daily-limit check.
+export function modelsInUse(): string[] {
+  const main = process.env.LLM_MODEL?.trim();
+  if (!main) return [];
+  const names = [main, process.env.LLM_MODEL_PARSE, process.env.LLM_MODEL_PASSAGE, process.env.LLM_MODEL_2, process.env.LLM_MODEL_3];
+  return [...new Set(names.map((n) => n?.trim()).filter((n): n is string => !!n))];
 }
 
 // The passage step can use its own model (LLM_MODEL_PASSAGE), so that it has
@@ -145,6 +158,10 @@ export interface AskOptions {
   // Upper limit for the answer, in tokens. For a thinking model this includes
   // the thinking, so it must leave room for it.
   maxTokens?: number;
+  // A reply cut off by maxTokens is asked again once with double the limit, up to this many tokens.
+  retryCutOffUpTo?: number;
+  // "judge": record how many tokens the replies really use, per model (numbers only).
+  role?: "judge";
 }
 
 // Thinking ("reasoning") models spend most of their answer tokens thinking.
@@ -165,6 +182,8 @@ export async function askProvider(config: LlmProvider, system: string, user: str
   const reasoning = reasoningSetting(config.model);
   // Rough size of the question in tokens, plus room for the answer.
   const estimatedTokens = Math.ceil((system.length + user.length) / 3.5) + 600;
+  let maxTokens = options.maxTokens;
+  let retriedCutOff = false;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     await waitForAllowance(key, estimatedTokens);
@@ -181,7 +200,7 @@ export async function askProvider(config: LlmProvider, system: string, user: str
             { role: "user", content: user },
           ],
           ...(noJsonMode.has(key) ? {} : { response_format: { type: "json_object" } }),
-          ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+          ...(maxTokens ? { max_tokens: maxTokens } : {}),
           ...(reasoning && !noReasoningSetting.has(key) ? { reasoning_effort: reasoning } : {}),
         }),
         signal: AbortSignal.timeout(timeoutMs),
@@ -194,22 +213,47 @@ export async function askProvider(config: LlmProvider, system: string, user: str
     }
 
     rememberLimits(key, response.headers);
+    void noteHeaders(config.model, response.headers);
     if (response.ok) {
       const data = (await response.json()) as { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
       countUsage(config.model, data.usage?.prompt_tokens, data.usage?.completion_tokens);
       if (typeof data.usage?.prompt_tokens === "number") addRequests("ai_tokens_in", data.usage.prompt_tokens);
       if (typeof data.usage?.completion_tokens === "number") addRequests("ai_tokens_out", data.usage.completion_tokens);
+      const tokensInNow = typeof data.usage?.prompt_tokens === "number" ? data.usage.prompt_tokens : 0;
+      const tokensOutNow = typeof data.usage?.completion_tokens === "number" ? data.usage.completion_tokens : 0;
+      void noteUsage(config.model, tokensInNow, tokensOutNow);
+      addRequests("tokens_in:" + config.model, tokensInNow);
+      addRequests("tokens_out:" + config.model, tokensOutNow);
+      if (options.role === "judge") {
+        addRequests("judge_replies:" + config.model, 1);
+        addRequests("judge_out_tokens:" + config.model, tokensOutNow);
+        maxRequests("judge_out_max:" + config.model, tokensOutNow);
+      }
       const content = data.choices?.[0]?.message?.content;
-      // An answer cut off by the token limit is not trusted: it counts as no answer.
       if (data.choices?.[0]?.finish_reason === "length") {
         countRequest("ai_cut_off");
+        // Once more with room for the thinking; only a second cut-off counts as no answer.
+        if (options.retryCutOffUpTo && maxTokens && !retriedCutOff) {
+          retriedCutOff = true;
+          maxTokens = Math.min(maxTokens * 2, options.retryCutOffUpTo);
+          countRequest("ai_cut_off_retries");
+          continue;
+        }
         return "";
       }
       return typeof content === "string" ? content : "";
     }
 
-    // Empty the reply without reading it into a log.
-    await response.text().catch(() => "");
+    // The reply is read only for its numbers (which limit was reached), never logged.
+    const body = await response.text().catch(() => "");
+    if (response.status === 429) {
+      const daily = readDailyLimit(body, parseDuration);
+      if (daily) {
+        // Today's allowance is used up: waiting a few seconds will not help.
+        countRequest("ai_daily_limit");
+        throw new LlmLimitError(config.model, await noteDailyLimitReached(config.model, daily.limit, daily.waitMs));
+      }
+    }
 
     if (response.status === 400 && reasoning && !noReasoningSetting.has(key)) {
       // The model may not know the reasoning setting: try again without it.

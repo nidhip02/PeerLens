@@ -1,5 +1,5 @@
 import type { JudgeAnswer } from "@workspace/db";
-import { llmConfigured } from "../llm";
+import { llmConfigured, LlmLimitError } from "../llm";
 import { askJudges } from "./panel";
 
 export { judgeRules } from "./config";
@@ -26,7 +26,7 @@ export interface JudgeSummary {
 
 // Asks the judges about every request that has a passage, one citation after
 // the other. Returns one list of answers per request, null where the judges
-// were not asked. Never throws.
+// were not asked. Throws only LlmLimitError (today's allowance used up).
 export async function judgeCitations(requests: JudgeRequest[]): Promise<{ answers: (JudgeAnswer[] | null)[]; summary: JudgeSummary }> {
   const summary: JudgeSummary = { judged: 0, fullPanel: 0, votesWithoutAnswer: 0, disagreed: 0 };
   const answers: (JudgeAnswer[] | null)[] = requests.map(() => null);
@@ -39,7 +39,10 @@ export async function judgeCitations(requests: JudgeRequest[]): Promise<{ answer
     const key = request.sentence + "\u0000" + request.passage + (request.differs ? "\u0000d" : "");
     let result = done.get(key);
     if (!result) {
-      result = await askJudges(request.sentence, request.marker, request.passage, request.differs).catch(() => null) ?? undefined;
+      result = await askJudges(request.sentence, request.marker, request.passage, request.differs).catch((error) => {
+        if (error instanceof LlmLimitError) throw error;
+        return null;
+      }) ?? undefined;
       if (!result) continue;
       done.set(key, result);
       summary.judged++;

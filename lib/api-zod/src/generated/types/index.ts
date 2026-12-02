@@ -68,6 +68,7 @@ export * from './judgeAnswerProblem';
 export * from './judgeAnswerVerdict';
 export * from './judgeRules';
 export * from './judgeRulesExactPassageRule';
+export * from './llmModelUsage';
 export * from './logoutBrowserSessionParams';
 export * from './logoutSuccess';
 export * from './metrics';

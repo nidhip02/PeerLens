@@ -28,6 +28,12 @@ export function addRequests(name: string, amount: number) {
   if (current && amount > 0) current.requests[name] = (current.requests[name] ?? 0) + amount;
 }
 
+// Keeps the largest value seen (for example the longest answer).
+export function maxRequests(name: string, value: number) {
+  const current = storage.getStore();
+  if (current && value > (current.requests[name] ?? 0)) current.requests[name] = value;
+}
+
 // Runs one step and records how long it took.
 export async function timed<T>(timings: CheckTimings, step: string, task: () => Promise<T>): Promise<T> {
   const start = Date.now();

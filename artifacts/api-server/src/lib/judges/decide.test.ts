@@ -44,3 +44,17 @@ test("unclear and matches: judge 3 skipped", () => {
 test("a skipped judge never gives Exact passage", () => {
   assert.equal(decideLabel(facts([answer(1, "matches"), answer(2, "matches"), skippedThird]), rules).label, "couldnt_check");
 });
+
+// A reference that is only missing from the catalogues is never "Citation not supported".
+const missing = (extra: object) => ({ retracted: false, existenceStatus: "not_found" as const, referenceKind: "paper" as const, noPassageExplanation: null, hasPassage: false, answers: null, ...extra });
+test("paper not in the catalogues: Couldn't check with the catalogue message", () => {
+  const d = decideLabel(missing({}), rules);
+  assert.equal(d.label, "couldnt_check");
+  assert.match(d.explanation, /couldn't find this paper in the research catalogues/);
+});
+test("a DOI or arXiv id that does not exist: Citation not supported", () => {
+  assert.equal(decideLabel(missing({ idDoesNotExist: true }), rules).label, "citation_not_supported");
+});
+test("not found and an id that does exist is not enough on its own", () => {
+  assert.equal(decideLabel(missing({ idDoesNotExist: false }), rules).label, "couldnt_check");
+});

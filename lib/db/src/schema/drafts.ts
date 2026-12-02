@@ -37,6 +37,9 @@ export const draftsTable = pgTable(
     // How often the check was picked up again after a server restart. Only a
     // safety stop for a draft that crashes the server every time.
     checkResumes: integer("check_resumes").notNull().default(0),
+    // Set while the check is held back because an AI model's allowance for the
+    // day is used up. The check carries on by itself after this time.
+    waitingForLimitUntil: timestamp("waiting_for_limit_until", { withTimezone: true }),
     // Sentence + reference pairs found in the body. Can be more than the
     // number of citation rows, which is capped. Null until the check has run.
     citationsFound: integer("citations_found"),

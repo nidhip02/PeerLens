@@ -388,6 +388,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminStatus"
+  /admin/llm-usage:
+    get:
+      operationId: getLlmUsage
+      tags: [admin]
+      summary: What each AI model has used today and what is left (admins only)
+      responses:
+        "200":
+          description: One entry per AI model in use
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LlmModelUsage"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/cleanup:
     post:
       operationId: runCleanup
@@ -981,12 +1001,39 @@ components:
       properties:
         error:
           type: string
+    LlmModelUsage:
+      type: object
+      required: [model, requestsToday, tokensInToday, tokensOutToday, dailyTokenLimit, tokensLeftToday, tokensPerMinuteLimit, remainingTokensMinute, remainingRequestsDay, blockedUntil]
+      properties:
+        model:
+          type: string
+        requestsToday:
+          type: integer
+        tokensInToday:
+          type: integer
+        tokensOutToday:
+          type: integer
+        dailyTokenLimit:
+          type: ["integer", "null"]
+          description: Learned from the service when the limit was first reached, or set with LLM_DAILY_TOKEN_LIMITS. Null while unknown.
+        tokensLeftToday:
+          type: ["integer", "null"]
+        tokensPerMinuteLimit:
+          type: ["integer", "null"]
+        remainingTokensMinute:
+          type: ["integer", "null"]
+        remainingRequestsDay:
+          type: ["integer", "null"]
+        blockedUntil:
+          type: ["string", "null"]
+          format: date-time
+          description: Set while the service refuses requests because today's allowance is used up.
     DraftStatus:
       type: string
       enum: [uploaded, checking, done, failed]
     Draft:
       type: object
-      required: [id, filename, status, createdAt, deleteAfter, errorMessage, fileDeletedAt, citationsFound, citationsChecked, citationMarkersMissed]
+      required: [id, filename, status, createdAt, deleteAfter, errorMessage, fileDeletedAt, citationsFound, citationsChecked, citationMarkersMissed, waitingForLimit]
       properties:
         id:
           type: integer
@@ -1017,6 +1064,9 @@ components:
         citationMarkersMissed:
           type: ["integer", "null"]
           description: Citations seen in the text that could not be linked to an entry of the reference list.
+        waitingForLimit:
+          type: boolean
+          description: True while the check is held back because an AI model's allowance for the day is used up. It carries on by itself after the reset.
     CitedSourceUploadRequest:
       type: object
       required: [referenceIndex, uploadId]

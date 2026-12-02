@@ -1,6 +1,6 @@
 import type { SourceParagraph } from "@workspace/db";
 import { z } from "zod";
-import { askForPassage } from "../llm";
+import { askForPassage, LlmLimitError } from "../llm";
 import { keywords, retrieve, type Chunk, type SourceIndex } from "./retrieve";
 
 // Step 6 of the check: find the passage in a source that the citing sentence
@@ -168,7 +168,8 @@ export async function findPassage(sentence: string, marker: string | null, index
     // giving up: it may show a different number, method or result.
     const closest = closestPassage(sentence, first[0] ?? merged[0], source);
     return closest ? { status: "found", round: 2, ...closest, idsReturned, idsRejected, differs: true } : { status: "none", idsReturned, idsRejected };
-  } catch {
+  } catch (error) {
+    if (error instanceof LlmLimitError) throw error;
     return { status: "error", idsReturned, idsRejected };
   }
 }

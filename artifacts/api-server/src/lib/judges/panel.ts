@@ -1,6 +1,6 @@
 import { MISMATCH_TYPES, type JudgeAnswer } from "@workspace/db";
 import { z } from "zod";
-import { askProvider, type LlmProvider } from "../llm";
+import { askProvider, LlmLimitError, type LlmProvider } from "../llm";
 import { countRequest } from "../timing";
 import { JUDGE_TIMEOUT_MS, judgeProviders, judgeRules } from "./config";
 import { needsThirdJudge } from "./decide";
@@ -52,13 +52,17 @@ const unclear = (judge: number, model: string | null, problem: NonNullable<Judge
 
 // Room for the answer plus the thinking (the thinking models are set to think as little as possible). 200 cut off 9 of 22 answers in a test, so the default is 400.
 const JUDGE_MAX_TOKENS = Number(process.env.JUDGE_MAX_TOKENS) || 400;
+// A reply that is still cut off is asked again once with double the room, up to this.
+const JUDGE_RETRY_MAX_TOKENS = 1000;
 
 async function ask(judge: number, provider: LlmProvider | null, user: string): Promise<JudgeAnswer> {
   if (!provider) return unclear(judge, null, "not_set_up");
   let reply: string;
   try {
-    reply = await askProvider(provider, judge === 1 ? SYSTEM : SYSTEM_SHORT, user, JUDGE_TIMEOUT_MS, { maxTokens: JUDGE_MAX_TOKENS });
-  } catch {
+    reply = await askProvider(provider, judge === 1 ? SYSTEM : SYSTEM_SHORT, user, JUDGE_TIMEOUT_MS, { maxTokens: JUDGE_MAX_TOKENS, retryCutOffUpTo: JUDGE_RETRY_MAX_TOKENS, role: "judge" });
+  } catch (error) {
+    // Today's allowance is used up: the check waits; this is not a vote.
+    if (error instanceof LlmLimitError) throw error;
     // Timed out, or the service refused: the vote counts as "unclear".
     return unclear(judge, provider.model, "no_answer");
   }
@@ -84,9 +88,10 @@ const skipped = (judge: number, provider: LlmProvider | null): JudgeAnswer => ({
   judge, model: provider?.model ?? null, verdict: "skipped", mismatchType: null, explanation: null, confidence: null, problem: null,
 });
 
-// Judge 1 first. If it says "unclear" the others are not asked (every question
-// costs). Then judge 2. Judge 3 is asked only if it could still change the
-// label (see needsThirdJudge in decide.ts); otherwise it is recorded as "skipped".
+// Judge 1 and judge 2 are always asked, even when judge 1 gave no usable answer
+// (a failed or cut-off judge 1 never ends the check on its own). Judge 3 is
+// asked only if it could still change the label (see needsThirdJudge in
+// decide.ts); otherwise it is recorded as "skipped".
 export async function askJudges(sentence: string, marker: string | null, passage: string, differs = false): Promise<JudgeAnswer[]> {
   const [first, second, third] = judgeProviders();
   const user =
@@ -95,7 +100,6 @@ export async function askJudges(sentence: string, marker: string | null, passage
     (differs ? `\nNote: no passage clearly about this claim was found. The passage below is only the closest one by keywords, so it may be about something else. If it is not about the same point, answer "unclear".\n` : "") +
     `\nPASSAGE FROM THE SOURCE (pieces separated by […] are not next to each other in the source):\n${passage}`;
   const one = await ask(1, first, user);
-  if (one.verdict === "unclear") return [one];
   const two = await ask(2, second, user);
   if (!needsThirdJudge(one, two, judgeRules())) {
     countRequest("judge_calls_skipped");

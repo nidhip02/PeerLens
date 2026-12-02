@@ -1,6 +1,6 @@
 import type { FullTextStatus, RetractionNotice, RetractionStatus, SourceType } from "@workspace/db";
 import { z } from "zod";
-import { askForJson, llmConfigured } from "../llm";
+import { askForJson, llmConfigured, LlmLimitError } from "../llm";
 import { findArxivId, findDoi } from "./identifiers";
 import type { ReferenceEntry } from "./layout";
 
@@ -54,6 +54,10 @@ export interface ParsedReference {
   kind: "paper" | "other";
   // Null: not looked up, or the lookup itself did not work.
   existenceStatus: "found" | "not_found" | "ambiguous" | null;
+  // Positive evidence that the reference is wrong: its DOI does not resolve at
+  // doi.org, or its arXiv id does not exist, and no title search found the work.
+  // Not being in the catalogues is not evidence.
+  idDoesNotExist?: boolean;
   // The title the catalogue has for the work it matched, and which catalogue.
   matchedTitle: string | null;
   foundVia: string | null;
@@ -149,7 +153,8 @@ async function askBatch(batch: ParsedReference[]): Promise<Map<number, Fields>> 
       if (entry && fields.title && titleIsInEntry(fields.title, entry.raw)) valid.set(id, fields);
     }
     return valid;
-  } catch {
+  } catch (error) {
+    if (error instanceof LlmLimitError) throw error;
     // The request itself failed. Treated like an unusable answer.
     return new Map();
   }

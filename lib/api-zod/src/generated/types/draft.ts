@@ -37,4 +37,6 @@ export interface Draft {
      * @nullable
      */
   citationMarkersMissed: number | null;
+  /** True while the check is held back because an AI model's allowance for the day is used up. It carries on by itself after the reset. */
+  waitingForLimit: boolean;
 }

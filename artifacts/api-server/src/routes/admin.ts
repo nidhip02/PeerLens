@@ -1,12 +1,13 @@
 import { GetAdminStatusResponse, GetDraftExtractionParams, GetDraftExtractionResponse, GetDraftResponse, GetSourceTextQueryParams, GetSourceTextResponse, RecheckDraftParams } from "@workspace/api-zod";
 import { db, draftExtractionsTable, draftsTable, sourceTextsTable } from "@workspace/db";
-import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { isAdmin } from "../lib/admin";
 import { enqueueDraftCheck } from "../lib/checkJob";
 import { draftColumns } from "../lib/draftColumns";
 import { runCleanup } from "../lib/cleanup";
-import { llmConfigured } from "../lib/llm";
+import { llmConfigured, modelsInUse } from "../lib/llm";
+import { usageReport } from "../lib/llmLimits";
 
 const router: IRouter = Router();
 
@@ -121,6 +122,13 @@ router.get("/admin/source-text", async (req, res) => {
   res.json(GetSourceTextResponse.parse(row));
 });
 
+// What each AI model has used today and what the service says is left.
+router.get("/admin/llm-usage", async (req, res) => {
+  if (!adminUserId(req, res)) return;
+  res.set("Cache-Control", "no-store");
+  res.json(await usageReport(modelsInUse()));
+});
+
 // Runs the background check again, for example after changing the LLM secrets.
 router.post("/admin/drafts/:id/recheck", async (req, res) => {
   const userId = adminUserId(req, res);
@@ -142,8 +150,13 @@ router.post("/admin/drafts/:id/recheck", async (req, res) => {
     else res.status(404).json({ error: "Not found" });
     return;
   }
-  // A new check starts from the beginning, not from what an earlier one saved.
-  await db.update(draftExtractionsTable).set({ stepsDone: null }).where(eq(draftExtractionsTable.draftId, draft.id));
+  // The new check reuses what the earlier one saved (parsed references, source
+  // texts, passages, judge answers), so a repeat costs almost no tokens. Only
+  // citations whose judges gave no usable answer, or that were never judged,
+  // are done again.
+  await db.execute(sql`
+    update citations set label = null, explanation = null, label_rule = null, mismatch_type = null, judge_answers = null, judge_rules = null
+    where draft_id = ${draft.id} and (label_rule = 'not_judged' or jsonb_path_exists(judge_answers, '$[*] ? (@.problem != null)'))`);
   enqueueDraftCheck(draft.id);
   res.json(GetDraftResponse.parse(draft));
 });

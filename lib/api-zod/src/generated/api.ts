@@ -121,7 +121,8 @@ export const ListDraftsResponseItem = zod.object({
   "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
-  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
 export const ListDraftsResponse = zod.array(ListDraftsResponseItem)
 
@@ -147,7 +148,8 @@ export const CreateDraftResponse = zod.object({
   "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
-  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
 
 
@@ -189,7 +191,8 @@ export const GetDraftResponse = zod.object({
   "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
-  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
 
 
@@ -294,6 +297,24 @@ export const DeleteAccountResponse = zod.void()
 export const GetAdminStatusResponse = zod.object({
   "isAdmin": zod.boolean()
 })
+
+
+/**
+ * @summary What each AI model has used today and what is left (admins only)
+ */
+export const GetLlmUsageResponseItem = zod.object({
+  "model": zod.string(),
+  "requestsToday": zod.int(),
+  "tokensInToday": zod.int(),
+  "tokensOutToday": zod.int(),
+  "dailyTokenLimit": zod.int().nullable().describe('Learned from the service when the limit was first reached, or set with LLM_DAILY_TOKEN_LIMITS. Null while unknown.'),
+  "tokensLeftToday": zod.int().nullable(),
+  "tokensPerMinuteLimit": zod.int().nullable(),
+  "remainingTokensMinute": zod.int().nullable(),
+  "remainingRequestsDay": zod.int().nullable(),
+  "blockedUntil": zod.coerce.date().nullable().describe('Set while the service refuses requests because today\'s allowance is used up.')
+})
+export const GetLlmUsageResponse = zod.array(GetLlmUsageResponseItem)
 
 
 /**
@@ -421,7 +442,8 @@ export const RecheckDraftResponse = zod.object({
   "fileDeletedAt": zod.coerce.date().nullable().describe('When the uploaded file was deleted. Null while it still exists.'),
   "citationsFound": zod.int().nullable().describe('Citing sentence and reference pairs found in the draft. Null until the check has run.'),
   "citationsChecked": zod.int().nullable().describe('How many of those are checked. At most 150 per draft.'),
-  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.')
+  "citationMarkersMissed": zod.int().nullable().describe('Citations seen in the text that could not be linked to an entry of the reference list.'),
+  "waitingForLimit": zod.boolean().describe('True while the check is held back because an AI model\'s allowance for the day is used up. It carries on by itself after the reset.')
 })
 
 

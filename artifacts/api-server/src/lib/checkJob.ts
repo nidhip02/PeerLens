@@ -4,6 +4,8 @@ import { downloadStoredFile } from "./draftFiles";
 import { extractDraftText, PdfTooLongError, PdfUnreadableError } from "./extract";
 import { findCitations, MAX_CITATIONS_PER_DRAFT } from "./extract/citations";
 import { parseReferences } from "./extract/parseReferences";
+import { LlmLimitError, llmConfigured, modelsInUse } from "./llm";
+import { holdForLimits } from "./llmLimits";
 import { logger } from "./logger";
 import { newTimings, timed, withTimings } from "./timing";
 import { decideLabel, EXPLANATIONS, judgeCitations, judgeRules } from "./judges";
@@ -43,6 +45,24 @@ export function enqueueDraftCheck(draftId: number) {
   if (!working) void work();
 }
 
+// Drafts held back because an AI model's allowance for the day is used up. The
+// draft stays saved with status "checking"; a timer starts it again after the reset.
+const waiting = new Map<number, NodeJS.Timeout>();
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+async function holdDraft(draftId: number, until: Date) {
+  logger.info(`draft id ${draftId}: waiting for an AI model's daily allowance to reset`);
+  await db.update(draftsTable).set({ waitingForLimitUntil: until }).where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking"))).catch(() => undefined);
+  clearTimeout(waiting.get(draftId));
+  waiting.set(
+    draftId,
+    setTimeout(() => {
+      waiting.delete(draftId);
+      enqueueDraftCheck(draftId);
+    }, Math.min(Math.max(until.getTime() - Date.now(), 1000), MAX_TIMER_MS)),
+  );
+}
+
 const MAX_FAILURES = 3;
 // Safety stop for a draft that crashes the whole server every time it is resumed.
 const MAX_RESUMES = 20;
@@ -52,8 +72,20 @@ async function work() {
   try {
     for (let draftId = queue.shift(); draftId !== undefined; draftId = queue.shift()) {
       try {
+        // Do not start a check that would run out of allowance halfway.
+        const hold = llmConfigured() ? await holdForLimits(modelsInUse()).catch(() => null) : null;
+        if (hold) {
+          await holdDraft(draftId, hold.until);
+          continue;
+        }
+        await db.update(draftsTable).set({ waitingForLimitUntil: null }).where(eq(draftsTable.id, draftId)).catch(() => undefined);
         await checkDraft(draftId);
       } catch (error) {
+        if (error instanceof LlmLimitError) {
+          // Ran out halfway: what is finished is saved, and the check carries on after the reset. Not a failure.
+          await holdDraft(draftId, error.until);
+          continue;
+        }
         // Only the kind of error is logged. Its message could quote the file.
         logger.error({ errorType: error instanceof Error ? error.constructor.name : "unknown" }, `check failed for draft id ${draftId}`);
         let message: string = CHECK_ERRORS.generic;
@@ -244,6 +276,7 @@ async function runCheck(draftId: number, timings: ReturnType<typeof newTimings>,
         retracted: reference.trust?.retractionStatus === "retracted",
         existenceStatus: reference.existenceStatus,
         referenceKind: reference.kind,
+        idDoesNotExist: reference.idDoesNotExist === true,
         noPassageExplanation,
         hasPassage: found !== null,
         basis,

@@ -49,6 +49,7 @@ import type {
   GetSourceTextParams,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
+  LlmModelUsage,
   LogoutBrowserSessionParams,
   LogoutSuccess,
   Metrics,
@@ -1608,6 +1609,107 @@ export function useGetAdminStatus<TData = Awaited<ReturnType<typeof getAdminStat
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAdminStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetLlmUsageUrl = () => {
+
+
+
+
+  return `/api/admin/llm-usage`
+}
+
+/**
+ * @summary What each AI model has used today and what is left (admins only)
+ */
+export const getLlmUsage = async ( options?: Parameters<typeof customFetch>[1]): Promise<LlmModelUsage[]> => {
+
+  return customFetch<LlmModelUsage[]>(getGetLlmUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLlmUsageQueryKey = () => {
+    return [
+    `/api/admin/llm-usage`
+    ] as const;
+    }
+
+
+export const getGetLlmUsageQueryOptions = <TData = Awaited<ReturnType<typeof getLlmUsage>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLlmUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLlmUsage>>> = ({ signal }) => getLlmUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLlmUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getLlmUsage>>>
+export type GetLlmUsageQueryError = ErrorType<ErrorEnvelope>
+
+
+export function useGetLlmUsage<TData = Awaited<ReturnType<typeof getLlmUsage>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLlmUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getLlmUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLlmUsage<TData = Awaited<ReturnType<typeof getLlmUsage>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLlmUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getLlmUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLlmUsage<TData = Awaited<ReturnType<typeof getLlmUsage>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary What each AI model has used today and what is left (admins only)
+ */
+
+export function useGetLlmUsage<TData = Awaited<ReturnType<typeof getLlmUsage>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLlmUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLlmUsageQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
