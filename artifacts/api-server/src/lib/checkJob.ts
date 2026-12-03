@@ -55,7 +55,8 @@ const PAUSE_POLL_MS = 60_000;
 
 async function holdDraft(draftId: number, until: Date, why: "limit" | "paused" = "limit") {
   logger.info(`draft id ${draftId}: ${why === "paused" ? "checking is paused" : "waiting for an AI model's daily allowance to reset"}`);
-  await db.update(draftsTable).set({ waitingForLimitUntil: until }).where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking"))).catch(() => undefined);
+  // A pause is not a token limit: it must never show the "limit reached, try again at" message.
+  await db.update(draftsTable).set({ waitingForLimitUntil: why === "paused" ? null : until }).where(and(eq(draftsTable.id, draftId), eq(draftsTable.status, "checking"))).catch(() => undefined);
   clearTimeout(waiting.get(draftId));
   waiting.set(
     draftId,
