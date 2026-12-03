@@ -5,8 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { MetricsCheckpoint } from './metricsCheckpoint';
-import type { MetricsConversion } from './metricsConversion';
 import type { MetricsCounts } from './metricsCounts';
 import type { MetricsDay } from './metricsDay';
 import type { MetricsLabels } from './metricsLabels';
@@ -14,7 +12,5 @@ import type { MetricsLabels } from './metricsLabels';
 export interface Metrics {
   totals: MetricsCounts;
   days: MetricsDay[];
-  conversion: MetricsConversion;
-  checkpoint: MetricsCheckpoint;
   labels: MetricsLabels;
 }

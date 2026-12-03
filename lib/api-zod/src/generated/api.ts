@@ -557,19 +557,6 @@ export const GetMetricsResponse = zod.object({
   "tokensOut": zod.int()
 })
 })),
-  "conversion": zod.object({
-  "uploads": zod.int(),
-  "visits": zod.int(),
-  "ratio": zod.number().nullable(),
-  "threshold": zod.number(),
-  "met": zod.boolean().nullable()
-}),
-  "checkpoint": zod.object({
-  "deadlineLabel": zod.string(),
-  "uploads": zod.int(),
-  "needed": zod.int(),
-  "met": zod.boolean()
-}),
   "labels": zod.object({
   "exactPassage": zod.int(),
   "citationNotSupported": zod.int(),

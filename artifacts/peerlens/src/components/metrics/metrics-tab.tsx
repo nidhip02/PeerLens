@@ -2,7 +2,7 @@ import { useGetMetrics, type MetricsCounts } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
 // The Metrics tab of the admin page. Counts only: nothing here comes from
-// draft text. Met thresholds are navy, missed ones red, never green.
+// draft text.
 
 const mono = "font-mono text-[11px] uppercase tracking-[0.08em]";
 
@@ -19,20 +19,11 @@ const COLUMNS: { key: keyof MetricsCounts; text: string }[] = [
 
 const n = (value: number) => value.toLocaleString("en-US");
 
-function Mark({ met, yes, no, testId }: { met: boolean | null; yes: string; no: string; testId: string }) {
-  if (met === null) return <span className={cn(mono, "text-muted-foreground")} data-testid={testId}>No data yet</span>;
-  return (
-    <span data-testid={testId} className={cn("inline-block rounded-sm border px-1.5 py-0.5", mono, met ? "border-foreground/40 text-foreground" : "border-red-700/40 bg-red-50 text-red-800")}>
-      {met ? yes : no}
-    </span>
-  );
-}
-
 export function MetricsTab() {
   const q = useGetMetrics({ query: { queryKey: ["metrics"], refetchOnWindowFocus: true } });
   if (q.isLoading) return <div className="h-40 animate-pulse rounded-sm bg-muted" aria-busy="true" />;
   if (q.isError || !q.data) return <p className="text-sm text-destructive" role="alert">The metrics could not be loaded.</p>;
-  const { totals, days, conversion, checkpoint, labels } = q.data;
+  const { totals, days, labels } = q.data;
   const labelTotal = labels.exactPassage + labels.citationNotSupported + labels.couldntCheck + labels.notLabelled;
 
   return (
@@ -47,19 +38,14 @@ export function MetricsTab() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="border border-border p-4 sm:p-5" data-testid="panel-conversion">
-            <h3 className="font-medium">Test 1: conversion</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Drafts uploaded ÷ home page visits. Our threshold: at least 1 in 5 (20%).</p>
-            <p className="mt-3 font-serif text-3xl" data-testid="text-conversion">
-              {conversion.ratio === null ? "–" : `${(conversion.ratio * 100).toFixed(1)}%`}
-            </p>
-            <p className="text-sm text-muted-foreground" data-testid="text-conversion-counts">{n(conversion.uploads)} uploads ÷ {n(conversion.visits)} visits</p>
-            <div className="mt-3"><Mark met={conversion.met} yes="Threshold met" no="Threshold missed" testId="mark-conversion" /></div>
+            <h3 className="font-medium">Test 1: sign-ups</h3>
+            <p className="mt-1 text-sm text-muted-foreground">The number of people who signed up.</p>
+            <p className="mt-3 font-serif text-3xl" data-testid="text-signups">{n(totals.signups)}</p>
           </div>
-          <div className="border border-border p-4 sm:p-5" data-testid="panel-checkpoint">
-            <h3 className="font-medium">Checkpoint 2</h3>
-            <p className="mt-1 text-sm text-muted-foreground">10 or more uploads by {checkpoint.deadlineLabel}: keep going. Fewer: weak signal, widen outreach.</p>
-            <p className="mt-3 font-serif text-3xl" data-testid="text-checkpoint">{n(checkpoint.uploads)} <span className="text-base text-muted-foreground">of {checkpoint.needed} uploads by {checkpoint.deadlineLabel}</span></p>
-            <p className="mt-3 text-sm font-medium" data-testid="text-checkpoint-verdict">{checkpoint.met ? "Keep going." : "Weak signal, widen outreach."}</p>
+          <div className="border border-border p-4 sm:p-5" data-testid="panel-uploads">
+            <h3 className="font-medium">Drafts uploaded</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Includes re-uploads.</p>
+            <p className="mt-3 font-serif text-3xl" data-testid="text-uploads">{n(totals.uploads)}</p>
           </div>
         </div>
       </section>

@@ -1558,7 +1558,7 @@ components:
           $ref: "#/components/schemas/MetricsCounts"
     Metrics:
       type: object
-      required: [totals, days, conversion, checkpoint, labels]
+      required: [totals, days, labels]
       properties:
         totals:
           $ref: "#/components/schemas/MetricsCounts"
@@ -1566,23 +1566,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MetricsDay"
-        conversion:
-          type: object
-          required: [uploads, visits, ratio, threshold, met]
-          properties:
-            uploads: {type: integer}
-            visits: {type: integer}
-            ratio: {type: ["number", "null"]}
-            threshold: {type: number}
-            met: {type: ["boolean", "null"]}
-        checkpoint:
-          type: object
-          required: [deadlineLabel, uploads, needed, met]
-          properties:
-            deadlineLabel: {type: string}
-            uploads: {type: integer}
-            needed: {type: integer}
-            met: {type: boolean}
         labels:
           type: object
           required: [exactPassage, citationNotSupported, couldntCheck, notLabelled]

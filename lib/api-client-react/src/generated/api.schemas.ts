@@ -712,23 +712,6 @@ export interface MetricsDay {
   counts: MetricsCounts;
 }
 
-export type MetricsConversion = {
-  uploads: number;
-  visits: number;
-  /** @nullable */
-  ratio: number | null;
-  threshold: number;
-  /** @nullable */
-  met: boolean | null;
-};
-
-export type MetricsCheckpoint = {
-  deadlineLabel: string;
-  uploads: number;
-  needed: number;
-  met: boolean;
-};
-
 export type MetricsLabels = {
   exactPassage: number;
   citationNotSupported: number;
@@ -739,8 +722,6 @@ export type MetricsLabels = {
 export interface Metrics {
   totals: MetricsCounts;
   days: MetricsDay[];
-  conversion: MetricsConversion;
-  checkpoint: MetricsCheckpoint;
   labels: MetricsLabels;
 }
 
